@@ -264,3 +264,5 @@ const hkMedia = (() => {
 
   return { compose, FX, cssOf };
 })();
+
+window.hkMedia = hkMedia;

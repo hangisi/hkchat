@@ -352,3 +352,5 @@ const hkReels = (() => {
 
   return { open, addReel, parse };
 })();
+
+window.hkReels = hkReels;

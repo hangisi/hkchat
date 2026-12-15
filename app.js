@@ -1384,9 +1384,10 @@ async function sendFile(file, opts = {}) {
 }
 async function handleFiles(files, opts = {}) {
   const chat = opts.chat || S.cur;
-  const media = opts.direct ? [] : files.filter(f => ['image', 'video'].includes(kindOf(f)) && !/gif/.test(f.type));
+  const hasMC = typeof hkMedia !== 'undefined';
+  const media = (opts.direct || !hasMC) ? [] : files.filter(f => ['image', 'video'].includes(kindOf(f)) && !/gif/.test(f.type));
   const rest = files.filter(f => !media.includes(f));
-  if (media.length && window.hkMedia) hkMedia.compose(media, { once: opts.once, onSend: list => { (async () => { for (const o of list) await sendFile(o.file, { chat, caption: o.caption, once: o.once }); })(); } });
+  if (media.length) try { hkMedia.compose(media, { once: opts.once, onSend: list => { (async () => { for (const o of list) await sendFile(o.file, { chat, caption: o.caption, once: o.once }); })(); } }); } catch (e) { console.error(e); for (const f of media) await sendFile(f, { ...opts, chat }); }
   for (const f of rest) await sendFile(f, { ...opts, chat });
 }
 function setupDrop(pane) {

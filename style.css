@@ -905,3 +905,5 @@ body.th-graphite .q1{background:linear-gradient(140deg,#9ca3af,#374151)}
 .reel .rinfo{bottom:calc(36px + var(--sab))}
 .rinfo .ru.nolink{cursor:default}
 .rside [data-pin].on svg{color:var(--ok,#22c55e)}
+#call .camfix{position:absolute;left:50%;bottom:calc(120px + var(--sab));transform:translateX(-50%);z-index:6;display:flex;gap:8px;align-items:center;border:0;border-radius:24px;padding:12px 18px;font-weight:700;color:#fff;background:var(--acc,#3b82f6);box-shadow:0 8px 24px #0009;animation:fadeUp .3s;white-space:nowrap}
+#call .camfix svg{width:20px;height:20px}

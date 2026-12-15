@@ -75,6 +75,7 @@ const hkCalls = (() => {
       .on('broadcast', { event: 'st' }, ({ payload }) => { if (!C) return; C.remoteState.set(payload.from, payload); renderTiles(); })
       .subscribe(st => { if (st === 'SUBSCRIBED' && C) { room.track({ uid: S.me.id, at: Date.now() }); sendState(); } });
     C.tick = setInterval(updTimer, 1000);
+    C.watch = setInterval(watchMedia, 1200);
     C.vad = setInterval(detectSpeaking, 250);
   }
 
@@ -176,6 +177,7 @@ const hkCalls = (() => {
     try { const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: C.facing } } }); const old = C.camTrack; C.camTrack = s.getVideoTracks()[0]; old?.stop(); if (C.blur) { stopBlur(); await toggleBlur(); } else await setVideoTrack(); renderUI(); }
     catch (e) { C.facing = C.facing === 'user' ? 'environment' : 'user'; H.toast('Başka kamera bulunamadı'); }
   }
+  const canScreen = () => !!navigator.mediaDevices?.getDisplayMedia && !/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent) && !(/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   async function toggleScreen() {
     if (C.screen) { C.screen.track.stop(); C.screen = null; await setVideoTrack(); renderUI(); return; }
     if (!navigator.mediaDevices.getDisplayMedia) return H.toast('Bu cihaz ekran paylaşımını desteklemiyor (bilgisayarda Chrome/Edge kullan)');
@@ -197,7 +199,7 @@ const hkCalls = (() => {
 
   async function leave() {
     if (!C) return; const c = C; C = null;
-    clearTimeout(c.ringTimer); clearInterval(c.tick); clearInterval(c.vad); ringback(false);
+    clearTimeout(c.ringTimer); clearInterval(c.tick); clearInterval(c.watch); clearInterval(c.vad); ringback(false);
     const dur = c.connectedAt ? Math.round((Date.now() - c.connectedAt) / 1000) : 0;
     if (c.msgId && c.starter) {
       const v = c.video ? 'görüntülü' : 'sesli';
@@ -232,7 +234,7 @@ const hkCalls = (() => {
       <button class="ib ${C.micOn ? '' : 'off'}" data-c="mic" title="Mikrofon">${I(C.micOn ? 'mic' : 'micoff')}</button>
       <button class="ib ${C.camOn ? '' : 'off'}" data-c="cam" title="Kamera">${I(C.camOn ? 'video' : 'camoff')}</button>
       ${C.camOn ? `<button class="ib" data-c="flip" title="Kamerayı çevir">${I('flip')}</button><button class="ib ${C.blur ? 'off' : ''}" data-c="blur" title="Arka planı bulanıklaştır">${I('blur')}</button>` : ''}
-      ${navigator.mediaDevices?.getDisplayMedia ? `<button class="ib ${C.screen ? 'off' : ''}" data-c="screen" title="Ekran paylaş">${I('screen')}</button>` : ''}
+      ${canScreen() ? `<button class="ib ${C.screen ? 'off' : ''}" data-c="screen" title="Ekran paylaş">${I('screen')}</button>` : ''}
       <button class="ib end" data-c="end" title="Kapat">${I('phoneoff')}</button>`;
     el.querySelector('[data-c=mic]').onclick = toggleMic;
     el.querySelector('[data-c=cam]').onclick = toggleCam;
@@ -247,6 +249,42 @@ const hkCalls = (() => {
     if (C.connectedAt) s.textContent = (C.group ? `${C.peers.size + 1} kişi · ` : '') + H.fmtDur((Date.now() - C.connectedAt) / 1000);
     else s.textContent = C.group ? 'Diğerlerinin katılması bekleniyor…' : (C.starter ? 'Çalıyor…' : 'Bağlanıyor…');
   }
+  /* iPhone: kendi görüntümüz bazen boş kalıyor (oynatma engeli, kameranın arka planda kapanması, Safari'nin çizmemesi).
+     Görüntüyü bağla, düzenli kontrol et; gerekirse yeniden bağla ya da kamerayı yeniden aç. */
+  function bindLocal(v, lt) {
+    v._t = lt; v._at = Date.now(); v._rb = 0;
+    v.srcObject = lt ? new MediaStream([lt]) : null;
+    if (lt) { v.onloadedmetadata = () => v.play().catch(() => { }); v.play().catch(() => { }); }
+  }
+  async function recoverCam(fromTap) {
+    if (!C || C.screen || C._recov) return; C._recov = true;
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: C.facing, width: { ideal: 1280 }, height: { ideal: 720 } } });
+      if (!C) { s.getTracks().forEach(t => t.stop()); return; }
+      const old = C.camTrack; C.camTrack = s.getVideoTracks()[0]; C.camOn = true; if (old && old !== C.camTrack) old.stop();
+      if (C.blur) { stopBlur(); await toggleBlur(); } else await setVideoTrack();
+      const fx = $('#call .camfix'); if (fx) fx.outerHTML = '';
+    } catch (e) { if (fromTap) H.toast('Kamera açılamadı: ' + (e.name === 'NotAllowedError' ? 'izin verilmedi (Ayarlar → Safari → Kamera)' : e.name === 'NotReadableError' ? 'başka bir uygulama kamerayı kullanıyor' : e.message)); }
+    finally { if (C) C._recov = false; }
+  }
+  function camFix() {
+    const el = $('#call'); if (!el || el.querySelector('.camfix')) return;
+    const b = h(`<button class="camfix">${I('video')} Görüntün gelmiyor mu? Dokun</button>`);
+    b.onclick = () => { b.outerHTML = ''; recoverCam(true); };
+    el.appendChild(b);
+  }
+  function watchMedia() {
+    if (!C || !$('#call')) return;
+    $$('#call video, #call audio').forEach(m => { if (m.srcObject && m.paused && m.srcObject.getTracks().some(t => t.readyState === 'live')) m.play().catch(() => { if (m.tagName === 'AUDIO') showUnlock(); }); });
+    const lt = localTrack('video'); const v = $('#call .tile[data-p="me"] video');
+    if (C.camOn && !C.screen && C.camTrack && C.camTrack.readyState === 'ended') { recoverCam(); return; }
+    if (!lt || !v || lt.readyState !== 'live') return;
+    if (v._t !== lt) return bindLocal(v, lt);
+    if (!v.videoWidth && Date.now() - v._at > 2500) {
+      if (v._rb < 2) { v._rb++; v._at = Date.now(); v.srcObject = null; v.srcObject = new MediaStream([lt]); v.play().catch(() => { }); }
+      else camFix();
+    } else if (v.videoWidth) { const fx = $('#call .camfix'); if (fx) fx.outerHTML = ''; }
+  }
   function renderTiles() {
     const box = $('#call .vids'); if (!box || !C) return;
     const n = C.peers.size + 1; const cols = n <= 1 ? 1 : n <= 4 ? 2 : 3;
@@ -259,7 +297,7 @@ const hkCalls = (() => {
       if (!t) { t = h(`<div class="tile ${me ? 'me' : ''}" data-p="${k}"><video autoplay playsinline muted></video>${me ? '' : '<audio autoplay></audio>'}${H.avHTML(S.prof.get(uid))}<div class="nm"></div><div class="cwarn hide"></div></div>`); box.appendChild(t); }
       const v = t.querySelector('video'); v.muted = true;
       const stream = me ? new MediaStream([localTrack('video')].filter(Boolean)) : p.stream;
-      if (me) { const lt = localTrack('video'); if (v._t !== lt) { v._t = lt; v.srcObject = lt ? stream : null; if (lt) v.play().catch(() => { }); } }
+      if (me) { const lt = localTrack('video'); if (v._t !== lt) { bindLocal(v, lt); } }
       else {
         if (v.srcObject !== p.stream) { v.srcObject = p.stream; }
         if (v.paused) v.play().catch(() => { });
@@ -271,7 +309,7 @@ const hkCalls = (() => {
         w.classList.toggle('hide', !bad); if (bad) w.innerHTML = `<b>Bağlantı kurulamıyor</b><span>İnternetiniz bu aramaya izin vermiyor olabilir (ör. mobil veri ↔ başka ağ). Yeniden deneniyor…</span>`;
       }
       const rs = me ? null : C.remoteState.get(k);
-      const hasVid = me ? !!localTrack('video') : (p.stream.getVideoTracks().some(x => x.readyState === 'live' && !x.muted) && rs?.cam !== false);
+      const hasVid = me ? (!!localTrack('video') && localTrack('video').readyState === 'live') : (p.stream.getVideoTracks().some(x => x.readyState === 'live' && !x.muted) && rs?.cam !== false);
       v.style.visibility = hasVid ? 'visible' : 'hidden'; t.classList.toggle('hasvid', hasVid);
       t.classList.toggle('screen', me ? !!C.screen : !!rs?.screen);
       t.classList.toggle('ringing', !me && false);
@@ -340,5 +378,8 @@ const hkCalls = (() => {
   }
 
   window.addEventListener('beforeunload', () => { if (C) leave(); });
+  // uygulamaya geri dönünce (iPhone arka planda kamerayı kapatır) ve ekrana her dokunuşta medyayı yeniden başlat
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C) setTimeout(watchMedia, 300); });
+  document.addEventListener('pointerdown', e => { if (C && e.target.closest?.('#call')) $$('#call video, #call audio').forEach(m => { if (m.srcObject && m.paused) m.play().catch(() => { }); }); }, true);
   return { init, start, join, leave, activeChat, onPresence, answerFromPush() { } };
 })();

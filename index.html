@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>HK CHAT</title>
+<meta name="theme-color" content="#060b17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HK CHAT">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css?v=6">
+</head>
+<body>
+<div id="app" class="booting">
+  <div id="splash"></div>
+</div>
+<div id="hostNote" class="hide">
+  <div class="hn-card">
+    <img src="logo.svg" width="84" height="84" alt="">
+    <h2>HK CHAT yüzen pencerede açık</h2>
+    <p>Pencereyi ekranda istediğin yere sürükleyebilirsin, her şeyin üstünde durur. Bu sekmeyi <b>kapatma</b> (küçültebilirsin).</p>
+    <button class="btn" id="bUnfloat">Pencereyi buraya geri getir</button>
+  </div>
+</div>
+<script src="supabase.js"></script>
+<script src="app.js?v=6"></script>
+<script src="calls.js?v=6"></script>
+<script src="extras.js?v=6"></script>
+</body>
+</html>

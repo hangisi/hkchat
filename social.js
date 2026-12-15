@@ -169,6 +169,7 @@ window.hkSocial = (() => {
           <button data-q="group">${tile('group', 'q3')}Yeni grup</button>
           <button data-q="me">${tile('profile', 'q4')}Profilim</button>
         </div>
+        <button class="hreels" data-reels><span class="hri">${I('reels')}</span><span class="hrt"><b>Reels</b><small>Kaydırarak video izle · YouTube, Instagram, TikTok ve kendi videoların</small></span><span class="hrp">${I('play')}</span></button>
         ${composerHTML()}
         <div class="sec" style="margin:6px 4px 0">${ICO.feed} Akış</div>
         <div data-feed=""><div class="pempty">Yükleniyor…</div></div>
@@ -179,6 +180,7 @@ window.hkSocial = (() => {
     $$('.hun .row', pane).forEach(r => r.onclick = () => H.openChat(r.dataset.c));
     $$('[data-pu]', pane).forEach(x => x.onclick = () => profile(x.dataset.pu));
     $$('.hq button', pane).forEach(b => b.onclick = () => ({ genel: () => H.openChat('genel'), story: () => hkExtras.addStory(), group: () => H.groupCreate(), me: () => profile(S.me.id) })[b.dataset.q]());
+    pane.querySelector('[data-reels]').onclick = () => hkReels.open();
     wireComposer(pane.querySelector('.pcomp'));
     if (S.me.is_admin) approvals($('#hApprove'));
     if (!P.loaded) await loadPosts();

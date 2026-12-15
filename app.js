@@ -76,7 +76,7 @@ const P = {
   sticker: '<path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9.5L21 14.5V5a2 2 0 0 0-2-2z"/><path d="M15 21v-4a2 2 0 0 1 2-2h4"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   phoneoff: '<path d="M10.7 13.3a16 16 0 0 0 3.4 2.6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8M23 1 1 23"/>',
-  eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+  eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>', heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>', mute: '<path d="M11 5 6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6"/>', reels: '<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M3 8.5h18M8 3l3 5.5M14 3l3 5.5"/><path d="M10 12v6l5-3z"/>', scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>', wand: '<path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M17.8 6.2 19 5M3 21l9-9M12.2 6.2 11 5"/>', crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2"/>', ext: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   archive: '<path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/>',
   palette: '<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.7-.8 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.8-1.7 1.7-1.7h2A5.6 5.6 0 0 0 22 10.8C22 6 17.5 2 12 2z"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
@@ -219,6 +219,8 @@ function closeTop() {
   if ($('#ctx')) { closeCtx(); return true; }
   const lb = [...$$('.lb')].pop(); if (lb) { (lb.querySelector('.x') || lb).click(); return true; }
   const ov = [...$$('.ov')].pop(); if (ov && ov.close) { ov.close(); return true; }
+  const svw = [...$$('.sv')].pop(); if (svw?.closeTop) return svw.closeTop();
+  const rl = $('#reels'); if (rl?.closeTop) return rl.closeTop();
   if ($('#picker')) { $('#picker').remove(); return true; }
   return false;
 }
@@ -616,7 +618,7 @@ function renderShell() {
     <aside id="side">
       <div class="top">
         <div class="ttl"><div class="brand">${logoSVG()}<span>HK CHAT</span></div></div>
-        <button class="ib" id="bHome" title="Ana sayfa">${I('home')}</button>
+        <button class="ib" id="bHome" title="Ana sayfa">${I('home')}</button><button class="ib" id="bReels" title="Reels">${I('reels')}</button>
         <button class="ib" id="bFloat" title="Yüzen pencere">${I('float')}</button>
         <button class="ib" id="bNew" title="Yeni sohbet / grup">${I('plus')}</button>
         <button class="ib" id="bMenu" title="Menü">${I('dots')}</button>
@@ -632,6 +634,7 @@ function renderShell() {
   $('#bNew').onclick = newChatSheet;
   $('#bFloat').onclick = () => goFloat();
   $('#bHome').onclick = () => openHome();
+  $('#bReels').onclick = () => hkReels.open();
   $('#q').oninput = e => { S.filter = e.target.value.trim().toLowerCase(); renderList(); };
   $$('.stabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; $$('.stabs button').forEach(x => x.classList.toggle('on', x === b)); renderList(); });
   renderStories(); renderList(); updateBadge();
@@ -1077,8 +1080,8 @@ function speak(t) { try { speechSynthesis.cancel(); const u = new SpeechSynthesi
 async function translateMsg(m, btn) {
   if (btn) btn.textContent = '🌐 Çevriliyor…';
   try {
-    const r = await fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(m.body.slice(0, 480)) + '&langpair=Autodetect|tr');
-    const j = await r.json(); const t = j?.responseData?.translatedText;
+    const { data, error } = await sb.functions.invoke('translate', { body: { q: m.body.slice(0, 2000), tl: 'tr' } });
+    const t = !error && data?.text;
     if (!t) throw 0; m.meta = { ...(m.meta || {}), tr: t.replace(/&#39;/g, "'").replace(/&quot;/g, '"') }; refreshMsg(m.id);
   } catch (e) { if (btn) btn.textContent = '🌐 Çevrilemedi, tekrar dene'; else toast('Çeviri yapılamadı'); }
 }
@@ -1319,11 +1322,11 @@ async function sendFile(file, opts = {}) {
   } catch (e) { removeMsg(tmp.id); errT(e); }
 }
 async function handleFiles(files, opts = {}) {
-  for (const f of files) {
-    const k = kindOf(f);
-    if (k === 'image' && files.length === 1 && !opts.direct) { hkExtras.editor(f, (blob, cap, once) => sendFile(new File([blob], (f.name || 'foto').replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }), { caption: cap, once })); return; }
-    await sendFile(f, opts);
-  }
+  const chat = opts.chat || S.cur;
+  const media = opts.direct ? [] : files.filter(f => ['image', 'video'].includes(kindOf(f)) && !/gif/.test(f.type));
+  const rest = files.filter(f => !media.includes(f));
+  if (media.length && window.hkMedia) hkMedia.compose(media, { once: opts.once, onSend: list => { (async () => { for (const o of list) await sendFile(o.file, { chat, caption: o.caption, once: o.once }); })(); } });
+  for (const f of rest) await sendFile(f, { ...opts, chat });
 }
 function setupDrop(pane) {
   let dz;
@@ -1344,7 +1347,7 @@ function toggleAttach() {
     ['video', 'Görüntülü not', '#7c3aed', () => hkSocial.roundNote()],
     ['spark', 'Oyunlar', '#f59e0b', () => hkSocial.gamesSheet()],
     ['play', 'Birlikte izle', '#ef4444', () => hkSocial.watchCreate()],
-    ['once', 'Tek görüntülük', '#e11d48', () => pickFile('image/*,video/*').then(f => f.length && sendFile(f[0], { once: true }))],
+    ['once', 'Tek görüntülük', '#e11d48', () => pickFile('image/*,video/*').then(f => f.length && handleFiles(f, { once: true }))],
     ['sticker', 'Çıkartma yap', '#4f46e5', () => pickFile('image/*').then(f => f.length && hkExtras.makeSticker(f[0]))],
     ['vol', 'Sesli oku', '#118ab2', () => { const t = $('#ta')?.value.trim(); if (t) speak(t); else toast('Önce bir şey yaz, sonra sesli okutabilirsin'); }]
   ];
@@ -1431,6 +1434,7 @@ function onPTT(p) {
 function mainMenu(anchor) {
   menuAt(anchor, [
     ['home', 'Ana sayfa', () => openHome()],
+    ['reels', 'Reels', () => hkReels.open()],
     ['user', 'Profilim', () => myProfile()],
     ['key', 'Güvenlik (şifre, kurtarma kodu)', () => hkSocial.security()],
     ['users', 'Yeni grup', () => groupCreate()],

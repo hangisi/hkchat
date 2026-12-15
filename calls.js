@@ -216,13 +216,13 @@ const hkCalls = (() => {
       <button class="ib ${C.micOn ? '' : 'off'}" data-c="mic" title="Mikrofon">${I(C.micOn ? 'mic' : 'micoff')}</button>
       <button class="ib ${C.camOn ? '' : 'off'}" data-c="cam" title="Kamera">${I(C.camOn ? 'video' : 'camoff')}</button>
       ${C.camOn ? `<button class="ib" data-c="flip" title="Kamerayı çevir">${I('flip')}</button><button class="ib ${C.blur ? 'off' : ''}" data-c="blur" title="Arka planı bulanıklaştır">${I('blur')}</button>` : ''}
-      <button class="ib ${C.screen ? 'off' : ''}" data-c="screen" title="Ekran paylaş">${I('screen')}</button>
+      ${navigator.mediaDevices?.getDisplayMedia ? `<button class="ib ${C.screen ? 'off' : ''}" data-c="screen" title="Ekran paylaş">${I('screen')}</button>` : ''}
       <button class="ib end" data-c="end" title="Kapat">${I('phoneoff')}</button>`;
     el.querySelector('[data-c=mic]').onclick = toggleMic;
     el.querySelector('[data-c=cam]').onclick = toggleCam;
     el.querySelector('[data-c=flip]')?.addEventListener('click', flipCam);
     el.querySelector('[data-c=blur]')?.addEventListener('click', toggleBlur);
-    el.querySelector('[data-c=screen]').onclick = toggleScreen;
+    el.querySelector('[data-c=screen]')?.addEventListener('click', toggleScreen);
     el.querySelector('[data-c=end]').onclick = () => leave();
     renderTiles(); updTimer();
   }
@@ -247,12 +247,12 @@ const hkCalls = (() => {
       else if (v.srcObject !== p.stream) { v.srcObject = p.stream; v.play().catch(() => { }); }
       const rs = me ? null : C.remoteState.get(k);
       const hasVid = me ? !!localTrack('video') : (p.stream.getVideoTracks().some(x => x.readyState === 'live' && !x.muted) && rs?.cam !== false);
-      v.style.visibility = hasVid ? 'visible' : 'hidden';
+      v.style.visibility = hasVid ? 'visible' : 'hidden'; t.classList.toggle('hasvid', hasVid);
       t.classList.toggle('screen', me && !!C.screen);
       t.classList.toggle('ringing', !me && false);
       const st = me ? '' : (p.pc.connectionState === 'connected' ? '' : ' · bağlanıyor…');
       const mic = me ? C.micOn : rs?.mic !== false;
-      t.querySelector('.nm').innerHTML = `${mic ? '' : '🔇'} ${esc(me ? 'Sen' : H.pname(uid))}${rs?.screen ? ' · 🖥️ ekran' : ''}${st}`;
+      t.querySelector('.nm').innerHTML = `${mic ? '' : '<svg class="nmic" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#ff6b81" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 12 4.9M19 11v0M12 18v3M3 3l18 18"/></svg>'} ${esc(me ? 'Sen' : H.pname(uid))}${rs?.screen ? ' · ekran paylaşıyor' : ''}${st}`;
     }
     if (!C.peers.size && !C.group && C.starter) { const t = box.querySelector('.tile[data-p="me"]'); if (t && !localTrack('video')) { t.querySelector('.av').outerHTML = H.avHTML(S.prof.get(S.chats.get(C.chat).other)); t.classList.add('ringing'); } }
     else { const t = box.querySelector('.tile[data-p="me"]'); if (t?.classList.contains('ringing')) { t.classList.remove('ringing'); t.querySelector('.av').outerHTML = H.avHTML(S.prof.get(S.me.id)); } }

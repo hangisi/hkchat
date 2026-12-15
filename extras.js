@@ -142,7 +142,7 @@ const hkExtras = (() => {
         const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; const x = c.getContext('2d');
         if (facing === 'user') { x.translate(c.width, 0); x.scale(-1, 1); } x.drawImage(v, 0, 0);
         H.beep([[1500, .03]], .05);
-        c.toBlob(b => { close(); editor(new File([b], 'foto.jpg', { type: 'image/jpeg' }), (blob, cap, once) => H.sendFile(new File([blob], 'foto.jpg', { type: 'image/jpeg' }), { caption: cap, once })); }, 'image/jpeg', .92);
+        c.toBlob(b => { close(); H.handleFiles([new File([b], 'foto.jpg', { type: 'image/jpeg' })]); }, 'image/jpeg', .92);
         return;
       }
       if (mr?.state === 'recording') { if (Date.now() - t0 < 800) return; mr.stop(); return; }
@@ -168,13 +168,7 @@ const hkExtras = (() => {
     };
     open();
   }
-  function previewVideo(file) {
-    const url = URL.createObjectURL(file);
-    const body = h(`<div style="display:flex;flex-direction:column;gap:10px"><video src="${url}" controls playsinline style="width:100%;max-height:50vh;border-radius:12px;background:#000"></video><div style="font-size:12px;color:var(--ink3)">${H.fmtSize(file.size)}</div><input placeholder="Açıklama ekle…" data-c><label class="chk"><input type="checkbox" data-o>🔒 Tek görüntülük gönder</label></div>`);
-    const ov = H.sheet('Videoyu gönder', body, { foot: '<button class="btn ghost" data-n>Vazgeç</button><button class="btn" data-y>Gönder</button>' });
-    ov.el.querySelector('[data-n]').onclick = () => ov.close();
-    ov.el.querySelector('[data-y]').onclick = () => { ov.close(); H.sendFile(file, { caption: body.querySelector('[data-c]').value.trim() || null, once: body.querySelector('[data-o]').checked }); };
-  }
+  function previewVideo(file) { H.handleFiles([file]); }
 
   /* ---------- fotoğraf düzenleyici ---------- */
   function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
@@ -402,38 +396,140 @@ const hkExtras = (() => {
     body.querySelector('[data-m]').onclick = async () => {
       const f = await H.pickFile('image/*,video/*'); if (!f.length) return; ov.close();
       const go = async (file, cap) => { try { H.toast('Yükleniyor…'); const { url, path } = await H.upload(file); const { error } = await sb.from('stories').insert({ user_id: S.me.id, kind: file.type.startsWith('video') ? 'video' : 'image', body: cap, file_url: url, file_path: path }); if (error) throw error; H.toast('Durum paylaşıldı ✓'); } catch (e) { H.errT(e); } };
-      if (f[0].type.startsWith('image')) editor(f[0], (b, cap) => go(new File([b], 'story.jpg', { type: 'image/jpeg' }), cap), { okText: 'Paylaş' }); else go(f[0], null);
+      hkMedia.compose([f[0]], { mode: 'story', maxDur: 60, okText: 'Paylaş', onSend: list => list[0] && go(list[0].file, list[0].caption) });
     };
   }
+  const REACTS = ['❤️', '😂', '😮', '😢', '👏', '🔥'];
   function viewStories(uid, by, order) {
     const users = order ? order.slice(order.indexOf(uid)) : [uid];
-    let ui = 0, si = 0, timer = null, paused = false, prog = 0;
-    const el = h(`<div class="sv"><div class="frame"><div class="bars"></div><div class="hd"></div><div class="content"></div><div class="nav" style="left:0" data-p></div><div class="nav" style="right:0" data-n></div><div class="ft"></div></div></div>`);
+    let ui = 0, si = 0, timer = null, prog = 0, dur = 5000, closed = false;
+    const holds = new Set(); const paused = () => holds.size > 0;
+    const el = h(`<div class="sv in"><div class="svbg"></div><div class="frame"><div class="bars"></div><div class="hd"></div><div class="content"></div><div class="nav" style="left:0" data-p></div><div class="nav" style="right:0" data-n></div><div class="ft"></div></div>
+      <div class="vpanel"><div class="vgrab"><i></i></div><div class="vhead"></div><div class="vlist"></div></div></div>`);
     H.appEl.appendChild(el);
+    const frame = el.querySelector('.frame'), bg = el.querySelector('.svbg'), panel = el.querySelector('.vpanel');
     const seen = new Set(JSON.parse(localStorage.getItem('hk-st-seen') || '[]'));
-    const close = () => { clearInterval(timer); el.remove(); localStorage.setItem('hk-st-seen', JSON.stringify([...seen].slice(-500))); H.renderStories(); };
+    const vid = () => el.querySelector('.content video');
+    const setPause = (k, on) => { on ? holds.add(k) : holds.delete(k); const v = vid(); if (v) { if (paused()) v.pause(); else v.play().catch(() => { }); } };
+    const close = () => {
+      if (closed) return; closed = true; clearInterval(timer); vid()?.pause();
+      localStorage.setItem('hk-st-seen', JSON.stringify([...seen].slice(-500)));
+      el.classList.add('out'); frame.style.transition = 'transform .32s cubic-bezier(.3,.7,.3,1), opacity .32s'; frame.style.transform = `translateY(${Math.max(innerHeight * .9, 400)}px) scale(.7)`; frame.style.opacity = '0';
+      setTimeout(() => { el.remove(); H.renderStories(); }, 330);
+    };
     const next = () => { const list = by[users[ui]]; if (si < list.length - 1) si++; else if (ui < users.length - 1) { ui++; si = 0; } else return close(); show(); };
-    const prev = () => { if (si > 0) si--; else if (ui > 0) { ui--; si = 0; } show(); };
+    const prev = () => { if (si > 0) si--; else if (ui > 0) { ui--; si = 0; } else prog = 0; show(); };
+
+    /* ---- görenler paneli ---- */
+    let views = [], vOpen = false;
+    const renderViews = () => {
+      const s = by[users[ui]][si];
+      el.querySelector('.vhead').innerHTML = `<b>${I('eye')} ${views.length} görüntüleme</b>${views.some(v => v.reaction) ? `<span class="vre">${views.filter(v => v.reaction).length} tepki</span>` : ''}<button class="ib" data-vdel title="Hikâyeyi sil">${I('trash')}</button>`;
+      el.querySelector('.vlist').innerHTML = views.length ? views.map(x => `<div class="row" data-u="${x.user_id}">${H.avHTML(S.prof.get(x.user_id), 's')}<div class="mid"><div class="nm">${esc(H.pname(x.user_id))}</div><div class="pv">${H.fmtT(x.viewed_at)}</div></div>${x.reaction ? `<span class="vr">${esc(x.reaction)}</span>` : ''}</div>`).join('') : `<div class="vempty">${I('eye')}<div>Henüz kimse görmedi</div><small>Hikâyeni görenler burada sırayla listelenir.</small></div>`;
+      el.querySelector('[data-vdel]').onclick = () => delStory(s);
+      $$('.vlist .row', el).forEach(r => r.onclick = () => { closeViews(); close(); setTimeout(() => hkSocial.profile(r.dataset.u), 340); });
+    };
+    const openViews = () => { if (users[ui] !== S.me.id) return; vOpen = true; setPause('views', true); renderViews(); panel.style.transform = ''; frame.style.transform = ''; el.classList.add('vopen'); };
+    const closeViews = () => { vOpen = false; panel.style.transform = ''; frame.style.transform = ''; el.classList.remove('vopen'); setPause('views', false); };
+    const delStory = async s => {
+      if (!await H.ask('Bu hikâye silinsin mi?', 'Sil')) return;
+      const list = by[users[ui]];
+      const { error } = await sb.from('stories').delete().eq('id', s.id); if (error) return H.errT(error);
+      if (s.file_path) sb.storage.from('media').remove([s.file_path]);
+      S.stories = S.stories.filter(x => x.id !== s.id);
+      list.splice(si, 1); closeViews(); H.toast('Hikâye silindi');
+      if (!list.length) return close(); si = Math.min(si, list.length - 1); show();
+    };
+
     const show = async () => {
       clearInterval(timer); prog = 0; const u = users[ui]; const list = by[u]; const s = list[si]; const mine = u === S.me.id;
-      seen.add(s.id); if (!mine) sb.from('story_views').upsert({ story_id: s.id, user_id: S.me.id }).then(() => { });
+      seen.add(s.id); if (!mine) sb.from('story_views').insert({ story_id: s.id, user_id: S.me.id }).then(() => { });
       el.querySelector('.bars').innerHTML = list.map((_, i) => `<i><b style="width:${i < si ? 100 : 0}%"></b></i>`).join('');
-      el.querySelector('.hd').innerHTML = `${H.avHTML(S.prof.get(u), 's')}<div style="flex:1"><b>${esc(mine ? 'Durumum' : H.pname(u))}</b><div style="font-size:12px;opacity:.8">${H.fmtT(s.created_at)}</div></div>${mine ? `<button class="ib" data-del>${I('trash')}</button>` : ''}<button class="ib" data-x>${I('x')}</button>`;
+      el.querySelector('.hd').innerHTML = `<span data-prof style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer">${H.avHTML(S.prof.get(u), 's')}<span style="min-width:0"><b>${esc(mine ? 'Hikâyem' : H.pname(u))}</b><span class="tm">${H.fmtT(s.created_at)}</span></span></span><button class="ib" data-mute title="Ses" style="${s.kind === 'video' ? '' : 'display:none'}">${I('vol')}</button><button class="ib" data-x>${I('x')}</button>`;
+      el.querySelector('[data-prof]').onclick = () => { close(); setTimeout(() => hkSocial.profile(u), 340); };
       const ct = el.querySelector('.content');
-      let dur = 5000;
+      dur = 5000;
       if (s.kind === 'text') ct.innerHTML = `<div class="txtst" style="background:${esc(s.bg || BGS[0])}">${esc(s.body)}</div>`;
-      else if (s.kind === 'image') ct.innerHTML = `<img src="${esc(s.file_url)}" alt="">${s.body ? `<div style="position:absolute;bottom:70px;left:0;right:0;text-align:center;color:#fff;background:#0007;padding:8px">${esc(s.body)}</div>` : ''}`;
-      else { ct.innerHTML = `<video src="${esc(s.file_url)}" autoplay playsinline></video>`; const v = ct.querySelector('video'); dur = 15000; v.onloadedmetadata = () => dur = Math.min(60000, (v.duration || 15) * 1000); }
+      else if (s.kind === 'image') { ct.innerHTML = `<div class="stload"></div><img src="${esc(s.file_url)}" alt="">${s.body ? `<div class="stcap">${esc(s.body)}</div>` : ''}`; const im = ct.querySelector('img'); setPause('load', true); im.onload = im.onerror = () => { ct.querySelector('.stload')?.remove(); setPause('load', false); }; }
+      else {
+        ct.innerHTML = `<div class="stload"></div><video src="${esc(s.file_url)}" playsinline ${localStorage.getItem('hk-st-mute') === '1' ? 'muted' : ''}></video>${s.body ? `<div class="stcap">${esc(s.body)}</div>` : ''}`;
+        const v = ct.querySelector('video'); dur = 15000; setPause('load', true);
+        v.onloadedmetadata = () => dur = Math.min(60000, (v.duration || 15) * 1000);
+        v.oncanplay = () => { ct.querySelector('.stload')?.remove(); setPause('load', false); };
+        v.onerror = () => { ct.querySelector('.stload')?.remove(); setPause('load', false); };
+        v.play().catch(() => { v.muted = true; v.play().catch(() => { }); });
+        const mb = el.querySelector('[data-mute]'); const upd = () => mb.innerHTML = I(v.muted ? 'mute' : 'vol'); upd();
+        mb.onclick = e => { e.stopPropagation(); v.muted = !v.muted; localStorage.setItem('hk-st-mute', v.muted ? '1' : '0'); upd(); };
+      }
       const ft = el.querySelector('.ft');
-      if (mine) { const { data } = await sb.from('story_views').select('*').eq('story_id', s.id); ft.innerHTML = `<button class="btn sm ghost" data-v>${I('eye')} ${(data || []).length} görüntüleme</button>`; ft.querySelector('[data-v]').onclick = () => { paused = true; const ov = H.sheet('Görenler', (data || []).map(x => `<div class="row">${H.avHTML(S.prof.get(x.user_id), 's')}<div class="mid"><div class="nm">${esc(H.pname(x.user_id))}</div><div class="pv">${H.fmtT(x.viewed_at)}</div></div></div>`).join('') || 'Henüz kimse görmedi', { onClose: () => paused = false }); }; }
-      else { ft.innerHTML = `<input placeholder="Yanıtla…"><button class="ib" style="color:#fff">${I('send')}</button>`; const inp = ft.querySelector('input'); inp.onfocus = () => paused = true; inp.onblur = () => paused = false; const send = () => { const t = inp.value.trim(); if (!t) return; H.sendMsg({ kind: 'text', body: `↩️ Durumuna yanıt (${s.kind === 'text' ? '“' + (s.body || '').slice(0, 40) + '”' : s.kind === 'image' ? '📷' : '🎬'}): ${t}`, noReply: true }, H.dmId(S.me.id, u)); inp.value = ''; H.toast('Yanıt gönderildi'); paused = false; }; ft.querySelector('button').onclick = send; inp.onkeydown = e => { if (e.key === 'Enter') send(); }; }
+      if (mine) {
+        ft.innerHTML = `<button class="vbtn" data-v><span class="up">${I('up')}</span>${I('eye')} <b data-vc>…</b> görüntüleme</button>`;
+        ft.querySelector('[data-v]').onclick = e => { e.stopPropagation(); openViews(); };
+        const sid = s.id; const { data } = await sb.from('story_views').select('*').eq('story_id', sid).order('viewed_at', { ascending: false });
+        if (by[users[ui]][si]?.id !== sid) return;
+        views = (data || []).filter(x => x.user_id !== S.me.id); ft.querySelector('[data-vc]').textContent = views.length;
+        if (vOpen) renderViews();
+      } else {
+        const my = (await sb.from('story_views').select('reaction').eq('story_id', s.id).eq('user_id', S.me.id).maybeSingle()).data;
+        ft.innerHTML = `<div class="sreacts hide">${REACTS.map(r => `<button data-r="${r}">${r}</button>`).join('')}</div><input placeholder="Yanıtla…" maxlength="500"><button class="ib heart ${my?.reaction ? 'on' : ''}" data-h title="Beğen">${I('heart')}</button><button class="ib" data-send title="Gönder">${I('send')}</button>`;
+        const inp = ft.querySelector('input'), sr = ft.querySelector('.sreacts');
+        inp.onfocus = () => { setPause('type', true); sr.classList.remove('hide'); };
+        inp.onblur = () => setTimeout(() => { setPause('type', false); sr.classList.add('hide'); }, 150);
+        const label = s.kind === 'text' ? '“' + (s.body || '').slice(0, 40) + '”' : s.kind === 'image' ? 'fotoğraf' : 'video';
+        const react = async r => {
+          const { error } = await sb.from('story_views').upsert({ story_id: s.id, user_id: S.me.id, reaction: r }, { onConflict: 'story_id,user_id' });
+          if (error) return H.errT(error);
+          H.sendMsg({ kind: 'text', body: `${r} Hikâyene tepki verdi (${label})`, noReply: true }, H.dmId(S.me.id, u));
+          ft.querySelector('[data-h]').classList.add('on'); burst(r); H.vib?.(20);
+        };
+        const send = () => { const t = inp.value.trim(); if (!t) return; H.sendMsg({ kind: 'text', body: `↩️ Hikâyene yanıt (${label}): ${t}`, noReply: true }, H.dmId(S.me.id, u)); inp.value = ''; inp.blur(); H.toast('Yanıt gönderildi'); };
+        ft.querySelector('[data-send]').onclick = send; inp.onkeydown = e => { if (e.key === 'Enter') send(); };
+        ft.querySelector('[data-h]').onclick = e => { e.stopPropagation(); react('❤️'); };
+        $$('[data-r]', sr).forEach(b => b.onpointerdown = e => { e.preventDefault(); react(b.dataset.r); inp.blur(); });
+      }
       el.querySelector('[data-x]').onclick = close;
-      el.querySelector('[data-del]')?.addEventListener('click', async () => { await sb.from('stories').delete().eq('id', s.id); if (s.file_path) sb.storage.from('media').remove([s.file_path]); list.splice(si, 1); if (!list.length) return close(); si = Math.min(si, list.length - 1); show(); });
       const bar = el.querySelectorAll('.bars b')[si];
-      timer = setInterval(() => { if (paused) return; prog += 100; bar.style.width = Math.min(100, prog / dur * 100) + '%'; if (prog >= dur) next(); }, 100);
+      timer = setInterval(() => { if (paused() || closed) return; prog += 100; bar.style.width = Math.min(100, prog / dur * 100) + '%'; if (prog >= dur) next(); }, 100);
     };
-    el.querySelector('[data-p]').onclick = prev; el.querySelector('[data-n]').onclick = next;
-    const fr = el.querySelector('.content'); fr.onpointerdown = () => paused = true; fr.onpointerup = fr.onpointerleave = () => paused = false;
+    function burst(r) { for (let i = 0; i < 9; i++) { const b = h(`<span class="sburst">${r}</span>`); b.style.left = 40 + Math.random() * 20 + '%'; b.style.setProperty('--dx', (Math.random() * 160 - 80) + 'px'); b.style.animationDelay = i * 45 + 'ms'; frame.appendChild(b); setTimeout(() => b.remove(), 1400); } }
+
+    /* ---- dokunma / kaydırma ---- */
+    let sx = 0, sy = 0, dy = 0, drag = null, moved = false, downT = 0;
+    frame.addEventListener('pointerdown', e => {
+      if (e.target.closest('input,button,.ft')) return;
+      sx = e.clientX; sy = e.clientY; dy = 0; drag = 'pending'; moved = false; downT = Date.now(); setPause('hold', true);
+      try { frame.setPointerCapture(e.pointerId); } catch (_) { }
+    });
+    frame.addEventListener('pointermove', e => {
+      if (!drag) return; const ddx = e.clientX - sx, ddy = e.clientY - sy;
+      if (drag === 'pending') { if (Math.abs(ddy) > 10 && Math.abs(ddy) > Math.abs(ddx)) { drag = vOpen ? 'panel' : 'v'; moved = true; frame.style.transition = 'none'; panel.style.transition = 'none'; } else if (Math.abs(ddx) > 10) { moved = true; drag = 'h'; } else return; }
+      if (drag === 'v') {
+        dy = ddy;
+        if (dy > 0) { frame.style.transform = `translateY(${dy}px) scale(${Math.max(.75, 1 - dy / 1400)})`; frame.style.borderRadius = Math.min(24, dy / 6) + 'px'; bg.style.opacity = Math.max(.15, 1 - dy / 500); }
+        else if (users[ui] === S.me.id) { const p = Math.min(1, -dy / 260); panel.style.transform = `translateY(${100 - p * 100}%)`; frame.style.transform = `translateY(${dy * .35}px) scale(${1 - p * .1})`; }
+      } else if (drag === 'panel') { dy = Math.max(0, ddy); panel.style.transform = `translateY(${dy}px)`; }
+    });
+    const end = e => {
+      if (!drag) return; const d = drag; drag = null; setPause('hold', false);
+      frame.style.transition = ''; panel.style.transition = ''; frame.style.borderRadius = ''; bg.style.opacity = '';
+      if (d === 'v') { if (dy > 110) return close(); if (dy < -70 && users[ui] === S.me.id) return openViews(); frame.style.transform = ''; panel.style.transform = ''; return; }
+      if (d === 'panel') { if (dy > 90) closeViews(); else panel.style.transform = ''; return; }
+      if (d === 'h' && Math.abs(e.clientX - sx) > 60) { (e.clientX - sx < 0 ? next : prev)(); return; }
+      if (!moved && vOpen) return closeViews();
+      if (!moved && Date.now() - downT < 280) { const r = frame.getBoundingClientRect(); (e.clientX - r.left < r.width * .33 ? prev : next)(); }
+    };
+    frame.addEventListener('pointerup', end); frame.addEventListener('pointercancel', end);
+    /* panel: tutamaçtan veya liste en üstteyken aşağı çek */
+    let py = 0, pdrag = false, pdy = 0;
+    panel.addEventListener('pointerdown', e => { const lst = el.querySelector('.vlist'); if (e.target.closest('button,.row') && !e.target.closest('.vgrab')) return; if (lst.scrollTop > 0 && !e.target.closest('.vgrab,.vhead')) return; py = e.clientY; pdrag = true; pdy = 0; panel.style.transition = 'none'; });
+    panel.addEventListener('pointermove', e => { if (!pdrag) return; pdy = Math.max(0, e.clientY - py); if (pdy > 6) panel.style.transform = `translateY(${pdy}px)`; });
+    const pend = () => { if (!pdrag) return; pdrag = false; panel.style.transition = ''; if (pdy > 90) closeViews(); else panel.style.transform = ''; };
+    panel.addEventListener('pointerup', pend); panel.addEventListener('pointercancel', pend);
+    el.querySelector('.svbg').onclick = () => vOpen ? closeViews() : close();
+    const onKey = e => { if (!document.body.contains(el)) return D().removeEventListener('keydown', onKey); if (e.key === 'Escape') { vOpen ? closeViews() : close(); } else if (e.key === 'ArrowRight') next(); else if (e.key === 'ArrowLeft') prev(); };
+    D().addEventListener('keydown', onKey);
+    el.closeTop = () => { vOpen ? closeViews() : close(); return true; };
+    setTimeout(() => el.classList.remove('in'), 400);
     show();
   }
 

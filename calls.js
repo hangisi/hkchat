@@ -129,6 +129,7 @@ const hkCalls = (() => {
     const pc = p.pc;
     try {
       if (m.restart && S.me.id < m.from) return offer(p, true);
+      if (m.needvid) { if (C.camOn && !C.screen) { const lt = localTrack('video'); if (!lt || lt.readyState !== 'live' || lt.muted) await recoverCam(); else await setVideoTrack(); } return; }
       if (m.sdp) {
         if (m.sdp.type === 'offer') {
           if (pc.signalingState !== 'stable') { try { await pc.setLocalDescription({ type: 'rollback' }); } catch (e) { } }
@@ -276,6 +277,17 @@ const hkCalls = (() => {
   function watchMedia() {
     if (!C || !$('#call')) return;
     $$('#call video, #call audio').forEach(m => { if (m.srcObject && m.paused && m.srcObject.getTracks().some(t => t.readyState === 'live')) m.play().catch(() => { if (m.tagName === 'AUDIO') showUnlock(); }); });
+    if (!C._stAt || Date.now() - C._stAt > 5000) { C._stAt = Date.now(); sendState(); }
+    for (const [k, p] of C.peers) {
+      const rv = $(`#call .tile[data-p="${k}"] video`); const rs = C.remoteState.get(k);
+      if (!rv || rs?.cam === false || !p.stream.getVideoTracks().length || p.pc.connectionState !== 'connected') continue;
+      if (rv.videoWidth) { p._nv = 0; continue; }
+      if (!rv._at || Date.now() - rv._at < 4000) continue;
+      rv._at = Date.now(); rv._rb = (rv._rb || 0) + 1;
+      const vts = p.stream.getVideoTracks().filter(x => x.readyState !== 'ended');
+      if (rv._rb <= 2 && vts.length) { rv.srcObject = null; rv.srcObject = new MediaStream(vts); rv.play().catch(() => { }); }
+      else if (!p._nvAt || Date.now() - p._nvAt > 15000) { p._nvAt = Date.now(); sig(k, { needvid: 1 }); if (rv._rb > 4) restart(p); }
+    }
     const lt = localTrack('video'); const v = $('#call .tile[data-p="me"] video');
     if (C.camOn && !C.screen && C.camTrack && C.camTrack.readyState === 'ended') { recoverCam(); return; }
     if (!lt || !v || lt.readyState !== 'live') return;
@@ -285,6 +297,7 @@ const hkCalls = (() => {
       else camFix();
     } else if (v.videoWidth) { const fx = $('#call .camfix'); if (fx) fx.outerHTML = ''; }
   }
+  let rtT = 0; function renderTilesSoon() { clearTimeout(rtT); rtT = setTimeout(renderTiles, 60); }
   function renderTiles() {
     const box = $('#call .vids'); if (!box || !C) return;
     const n = C.peers.size + 1; const cols = n <= 1 ? 1 : n <= 4 ? 2 : 3;
@@ -299,8 +312,9 @@ const hkCalls = (() => {
       const stream = me ? new MediaStream([localTrack('video')].filter(Boolean)) : p.stream;
       if (me) { const lt = localTrack('video'); if (v._t !== lt) { bindLocal(v, lt); } }
       else {
-        if (v.srcObject !== p.stream) { v.srcObject = p.stream; }
-        if (v.paused) v.play().catch(() => { });
+        const vts = p.stream.getVideoTracks().filter(x => x.readyState !== 'ended'); const vid = vts.map(x => x.id).join();
+        if (v._n !== vid) { v._n = vid; v._at = Date.now(); v._rb = 0; v.srcObject = vts.length ? new MediaStream(vts) : null; v.onloadedmetadata = () => v.play().catch(() => { }); v.onresize = () => renderTilesSoon(); }
+        if (v.srcObject && v.paused) v.play().catch(() => { });
         const au = t.querySelector('audio'); const ats = p.stream.getAudioTracks();
         if (au && ats.length && au._n !== ats.map(x => x.id).join()) { au._n = ats.map(x => x.id).join(); au.srcObject = new MediaStream(ats); }
         if (au && au.srcObject && au.paused) au.play().then(() => $('#call .unlock')?.remove()).catch(() => showUnlock());
@@ -309,7 +323,7 @@ const hkCalls = (() => {
         w.classList.toggle('hide', !bad); if (bad) w.innerHTML = `<b>Bağlantı kurulamıyor</b><span>İnternetiniz bu aramaya izin vermiyor olabilir (ör. mobil veri ↔ başka ağ). Yeniden deneniyor…</span>`;
       }
       const rs = me ? null : C.remoteState.get(k);
-      const hasVid = me ? (!!localTrack('video') && localTrack('video').readyState === 'live') : (p.stream.getVideoTracks().some(x => x.readyState === 'live' && !x.muted) && rs?.cam !== false);
+      const hasVid = me ? (!!localTrack('video') && localTrack('video').readyState === 'live') : (rs?.cam !== false && (v.videoWidth > 0 || p.stream.getVideoTracks().some(x => x.readyState === 'live' && !x.muted)));
       v.style.visibility = hasVid ? 'visible' : 'hidden'; t.classList.toggle('hasvid', hasVid);
       t.classList.toggle('screen', me ? !!C.screen : !!rs?.screen);
       t.classList.toggle('ringing', !me && false);

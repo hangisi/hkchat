@@ -394,7 +394,13 @@ async function boot() {
     setupSwipeBack(); setupOffline();
     const q = new URLSearchParams(location.search); const c = q.get('chat'); const go = q.get('go');
     history.replaceState(null, '', location.pathname);
-    if (c && S.chats.has(c)) openChat(c); else if (!isMobile()) openHome();
+    if (c && S.chats.has(c)) openChat(c); else openHome(true);
+    let hidAt = 0;
+    D().addEventListener('visibilitychange', () => {
+      if (D().visibilityState === 'hidden') { hidAt = Date.now(); return; }
+      if (hidAt && Date.now() - hidAt > 10 * 60e3 && !$('#call') && !D().querySelector('.ov') && S.view !== 'home') { if (isMobile() && S.cur) closeChat(); openHome(true); }
+      hidAt = 0;
+    });
     emit('boot', go);
     if (q.get('float') === '1') setTimeout(() => toast('Yüzen pencere için sağ üstteki ▣ düğmesine bas'), 1500);
   } catch (e) { console.error(e); booted = false; showAuth('login', 'Bağlantı hatası, tekrar dene.'); }
@@ -618,6 +624,15 @@ function markRead(c) {
   renderList(); updateBadge();
 }
 
+/* ---------- ALT SEKME ÇUBUĞU ---------- */
+function updTab() {
+  const bar = $('#tabbar'); if (!bar) return;
+  D().body.classList.toggle('inchat', !!S.cur);
+  const act = S.cur ? '' : S.view === 'home' ? 'home' : 'chats';
+  $$('[data-tab]', bar).forEach(b => b.classList.toggle('on', b.dataset.tab === act));
+  const n = S.unreadTotal || 0; const bn = bar.querySelector('.tbn'); if (bn) { bn.classList.toggle('hide', !n); bn.textContent = n > 99 ? '99+' : n; }
+}
+on('list', updTab); on('open', updTab); on('home', updTab);
 /* ---------- KABUK ---------- */
 function renderShell() {
   appEl.classList.remove('booting');
@@ -636,6 +651,13 @@ function renderShell() {
       <div class="stabs"><button data-t="chats" class="on">Sohbetler</button><button data-t="calls">Aramalar <span class="cnt hide" id="missN"></span></button><button data-t="stars">Yıldızlı</button><button data-t="people">Kişiler</button></div>
       <div id="list"></div>
     </aside>
+    <nav id="tabbar">
+      <button data-tab="home">${I('home')}<span>Ana sayfa</span></button>
+      <button data-tab="chats">${I('chat')}<span>Sohbetler</span><i class="tbn hide"></i></button>
+      <button data-tab="reels">${I('reels')}<span>Reels</span></button>
+      <button data-tab="me">${I('user')}<span>Profilim</span></button>
+      <button data-tab="theme">${I('palette')}<span>Tema</span></button>
+    </nav>
     <section id="pane"><div class="empty">${logoSVG()}<div class="wordmark">HK CHAT</div><div>Soldan bir sohbet seç.<br>Mesajlar uçtan uca saklanır, hiçbiri kaybolmaz.</div></div></section>
   </div>`;
   $('#bMenu').onclick = e => mainMenu(e.currentTarget);
@@ -643,6 +665,15 @@ function renderShell() {
   $('#bFloat').onclick = () => goFloat();
   $('#bHome').onclick = () => openHome();
   $('#bReels').onclick = () => hkReels.open();
+  $$('#tabbar [data-tab]').forEach(b => b.onclick = () => {
+    vib(8); const t = b.dataset.tab;
+    if (t === 'home') openHome();
+    else if (t === 'chats') { if (S.cur || S.view === 'home') { if (isMobile()) { S.view = null; closeChat(); } else openHome(true); } $('#list')?.scrollTo({ top: 0, behavior: 'smooth' }); }
+    else if (t === 'reels') hkReels.open();
+    else if (t === 'me') profileSheet(S.me.id);
+    else if (t === 'theme') themeSheet();
+    updTab();
+  });
   $('#q').oninput = e => { S.filter = e.target.value.trim().toLowerCase(); renderList(); };
   $$('.stabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; $$('.stabs button').forEach(x => x.classList.toggle('on', x === b)); renderList(); });
   renderStories(); renderList(); updateBadge();

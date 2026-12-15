@@ -156,7 +156,7 @@ window.hkSocial = (() => {
     realtime();
     const online = [...S.prof.values()].filter(p => ok(p) && p.id !== S.me.id && S.online.has(p.id));
     const unread = [...S.chats.keys()].map(c => [c, H.unreadOf(c).n || 0]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 4);
-    pane.innerHTML = `<div class="top home-top">${H.isMobile() ? `<button class="ib" id="hBack">${I('back')}</button>` : ''}<div class="ttl"><div><div class="nm">Ana sayfa</div><div class="sub">${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</div></div></div><button class="ib" id="hProf" title="Profilim">${H.avHTML(S.me, 's')}</button></div>
+    pane.innerHTML = `<div class="top home-top"><div class="ttl"><div><div class="nm">Ana sayfa</div><div class="sub">${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</div></div></div><button class="ib" id="hProf" title="Profilim">${H.avHTML(S.me, 's')}</button></div>
       <div class="home"><div class="hcol">
         <div class="hero card"><div class="hero-l"><div class="hi">${greet()}, ${esc(S.me.name.split(' ')[0])}</div><div class="hs">${online.length ? `${online.length} arkadaşın şu an çevrimiçi` : 'Arkadaşlarına bir şeyler paylaş'}</div></div><div class="hero-logo">${H.logoSVG()}</div></div>
         <div id="hApprove"></div>

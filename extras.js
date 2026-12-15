@@ -100,38 +100,69 @@ const hkExtras = (() => {
 
   /* ---------- kamera: fotoğraf + sınırsız video ---------- */
   async function camera() {
-    let facing = 'user', mode = 'photo', stream, mr, chunks = [], t0, tick, size = 0;
+    let facing = 'user', mode = 'photo', stream, mic, mr, chunks = [], t0, tick, size = 0, opening = false, closed = false, starting = false;
+    const mob = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
     const el = h(`<div class="cam"><div class="top2"><button class="ib" data-x>${I('x')}</button><div class="seg" style="background:#0006;border-radius:14px;padding:3px"><button data-m="photo" class="on">Fotoğraf</button><button data-m="video">Video</button></div><button class="ib" data-f>${I('flip')}</button></div><video autoplay playsinline muted></video><div class="ctl"><button class="ib" data-g title="Galeriden seç">${I('image')}</button><button class="shutter" data-s></button><span style="width:40px"></span></div></div>`);
     H.appEl.appendChild(el);
     const v = el.querySelector('video'), sh = el.querySelector('[data-s]');
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const camErr = n => ({ NotAllowedError: 'Kamera izni verilmedi. Adres çubuğundaki kilit simgesinden kameraya izin ver.', NotReadableError: 'Kamera başka bir uygulamada açık olabilir (Zoom, Teams, WhatsApp…). Onu kapatıp tekrar dene.', NotFoundError: 'Kamera bulunamadı.', OverconstrainedError: 'Kamera bu ayarı desteklemiyor.' })[n] || ('Kamera açılamadı (' + n + ')');
+    const showErr = msg => { el.querySelector('.camerr')?.remove(); const d = h(`<div class="camerr"><div>${esc(msg)}</div><button class="btn">Tekrar dene</button></div>`); d.querySelector('button').onclick = () => { d.remove(); open(); }; el.appendChild(d); };
     const open = async () => {
-      stream?.getTracks().forEach(t => t.stop());
-      try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: mode === 'video' ? { echoCancellation: true } : false }); v.srcObject = stream; v.style.transform = facing === 'user' ? 'scaleX(-1)' : ''; }
-      catch (e) { H.toast('Kamera açılamadı: ' + e.name); close(); }
+      if (opening || closed) return; opening = true; el.querySelector('.camerr')?.remove();
+      stream?.getTracks().forEach(t => t.stop()); stream = null; v.srcObject = null;
+      await wait(250); // sürücünün kamerayı bırakması için kısa bekleme
+      const base = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } };
+      const tries = [mob ? { ...base, facingMode: facing } : base, mob ? { facingMode: facing } : true];
+      let err;
+      for (const vc of tries) {
+        for (let k = 0; k < 2 && !stream; k++) {
+          try { stream = await navigator.mediaDevices.getUserMedia({ video: vc, audio: false }); }
+          catch (e) { err = e; if (e.name === 'NotAllowedError' || e.name === 'NotFoundError') break; await wait(600); }
+        }
+        if (stream || err?.name === 'NotAllowedError' || err?.name === 'NotFoundError') break;
+      }
+      opening = false;
+      if (closed) { stream?.getTracks().forEach(t => t.stop()); return; }
+      if (!stream) return showErr(camErr(err?.name));
+      v.srcObject = stream; v.style.transform = facing === 'user' ? 'scaleX(-1)' : '';
     };
-    const close = () => { clearInterval(tick); try { mr?.state === 'recording' && mr.stop(); } catch (e) { } stream?.getTracks().forEach(t => t.stop()); el.remove(); };
+    const stopAll = () => { stream?.getTracks().forEach(t => t.stop()); mic?.getTracks().forEach(t => t.stop()); stream = mic = null; };
+    const close = () => { if (closed) return; closed = true; clearInterval(tick); try { if (mr?.state === 'recording') { mr.onstop = null; mr.stop(); } } catch (e) { } stopAll(); el.remove(); };
     el.querySelector('[data-x]').onclick = close;
-    el.querySelector('[data-f]').onclick = () => { if (mr?.state === 'recording') return; facing = facing === 'user' ? 'environment' : 'user'; open(); };
+    el.querySelector('[data-f]').onclick = () => { if (mr?.state === 'recording' || opening) return; facing = facing === 'user' ? 'environment' : 'user'; open(); };
+    if (!mob) navigator.mediaDevices.enumerateDevices().then(d => { if (d.filter(x => x.kind === 'videoinput').length < 2) el.querySelector('[data-f]').style.visibility = 'hidden'; }).catch(() => { });
     el.querySelector('[data-g]').onclick = async () => { const f = await H.pickFile('image/*,video/*', true); if (f.length) { close(); H.handleFiles(f); } };
-    $$('[data-m]', el).forEach(b => b.onclick = () => { if (mr?.state === 'recording') return; mode = b.dataset.m; $$('[data-m]', el).forEach(x => x.classList.toggle('on', x === b)); open(); });
+    // mod değişince kamera kapatılıp açılmıyor (eski sürümde bazı bilgisayarlarda kamera sürücüsünü kilitliyordu)
+    $$('[data-m]', el).forEach(b => b.onclick = () => { if (mr?.state === 'recording') return; mode = b.dataset.m; $$('[data-m]', el).forEach(x => x.classList.toggle('on', x === b)); sh.classList.toggle('vid', mode === 'video'); });
     sh.onclick = async () => {
+      if (!stream || opening || starting) return;
       if (mode === 'photo') {
+        if (!v.videoWidth) return;
         const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; const x = c.getContext('2d');
         if (facing === 'user') { x.translate(c.width, 0); x.scale(-1, 1); } x.drawImage(v, 0, 0);
         H.beep([[1500, .03]], .05);
         c.toBlob(b => { close(); editor(new File([b], 'foto.jpg', { type: 'image/jpeg' }), (blob, cap, once) => H.sendFile(new File([blob], 'foto.jpg', { type: 'image/jpeg' }), { caption: cap, once })); }, 'image/jpeg', .92);
         return;
       }
-      if (mr?.state === 'recording') { mr.stop(); return; }
-      const mime = pickMime(['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']);
+      if (mr?.state === 'recording') { if (Date.now() - t0 < 800) return; mr.stop(); return; }
+      if (!window.MediaRecorder) return H.toast('Bu tarayıcı video kaydını desteklemiyor. Galeriden video seçebilirsin.');
+      starting = true;
+      if (!mic) { try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { mic = null; H.toast('Mikrofon açılamadı, video sessiz kaydedilecek'); } }
+      if (closed) { starting = false; return; }
+      const rs = new MediaStream([...stream.getVideoTracks(), ...(mic ? mic.getAudioTracks() : [])]);
+      const mime = pickMime(['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4;codecs=avc1,mp4a', 'video/mp4']);
       chunks = []; size = 0;
-      mr = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 1_200_000, audioBitsPerSecond: 64000 });
+      try { mr = new MediaRecorder(rs, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 1_500_000, audioBitsPerSecond: 64000 }); }
+      catch (e) { starting = false; return H.toast('Video kaydı başlatılamadı'); }
+      mr.onerror = () => { H.toast('Kayıt hatası oluştu'); try { mr.stop(); } catch (e) { } };
       mr.ondataavailable = e => { if (e.data.size) { chunks.push(e.data); size += e.data.size; if (size > 48 * 1048576 && mr.state === 'recording') { H.toast('50 MB sınırına ulaşıldı, kayıt durduruldu'); mr.stop(); } } };
       mr.onstop = () => {
         clearInterval(tick); const type = (mr.mimeType || 'video/webm').split(';')[0]; const blob = new Blob(chunks, { type });
+        if (!chunks.length) { close(); return H.toast('Video kaydedilemedi'); }
         close(); previewVideo(new File([blob], `video-${Date.now()}.${type.includes('mp4') ? 'mp4' : 'webm'}`, { type }));
       };
-      mr.start(1000); t0 = Date.now(); sh.classList.add('rec');
+      mr.start(1000); t0 = Date.now(); sh.classList.add('rec'); starting = false;
       const tm = h('<div class="tmr">● 0:00</div>'); el.appendChild(tm);
       tick = setInterval(() => tm.textContent = `● ${H.fmtDur((Date.now() - t0) / 1000)} · ${H.fmtSize(size)}`, 500);
     };

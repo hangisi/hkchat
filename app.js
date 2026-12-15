@@ -203,6 +203,7 @@ const onlyEmoji = t => t && t.length <= 12 && /^(\p{Extended_Pictographic}|\p{Em
 let lgN = 0;
 function logoSVG(style = '') { const n = 'hk' + (++lgN); return `<svg class="hklogo" style="${style}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="b${n}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--lg-b1)"/><stop offset="1" style="stop-color:var(--lg-b2)"/></linearGradient><radialGradient id="g${n}" cx=".3" cy=".15" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient><path id="r${n}" fill-rule="evenodd" d="M44 318 C20 270 150 222 300 214 C420 208 486 236 470 270 C462 250 410 236 320 238 C190 244 70 282 74 330 C76 352 120 366 190 368 L246 368 L290 442 L300 366 C380 356 446 330 470 290 C460 340 360 378 248 384 C140 390 60 360 44 318 Z"/><clipPath id="f${n}"><rect x="0" y="300" width="512" height="212"/></clipPath><clipPath id="c${n}"><path d="M0 0 H512 V352 C400 362 300 362 200 356 C120 352 70 342 0 330 Z"/></clipPath></defs><rect width="512" height="512" rx="116" fill="url(#b${n})"/><rect width="512" height="512" rx="116" fill="url(#g${n})"/><rect x="3" y="3" width="506" height="506" rx="113" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="6"/><g transform="translate(46 44) scale(.82)"><g style="fill:var(--lg-ring)"><use href="#r${n}"/></g><g clip-path="url(#c${n})"><g style="fill:var(--lg-p1);stroke:var(--lg-gap)" stroke-width="10"><circle cx="158" cy="118" r="44"/><path d="M86 380 V224 C86 192 110 170 142 170 H174 C206 170 230 192 230 224 V380 Z"/><circle cx="354" cy="118" r="44"/><path d="M282 380 V224 C282 192 306 170 338 170 H370 C402 170 426 192 426 224 V380 Z"/></g><g style="fill:var(--lg-p2);stroke:var(--lg-gap)" stroke-width="12"><circle cx="256" cy="152" r="48"/><path d="M176 400 V262 C176 228 202 206 236 206 H276 C310 206 336 228 336 262 V400 Z"/></g></g><g style="fill:var(--lg-ring)" clip-path="url(#f${n})"><use href="#r${n}"/></g></g></svg>`; }
 /* ---------- taslak, rozet, geri tuşu, kaydırarak geri, çevrimdışı ---------- */
+function togglePrefList(k, c) { const l = S.prefs[k] || []; S.prefs[k] = l.includes(c) ? l.filter(x => x !== c) : [...l, c]; savePrefs(); renderList(); }
 function isMobile() { return W().innerWidth <= 760; }
 function saveDraft(c, v) { try { if (v && v.trim()) localStorage.setItem('hk-draft-' + c, v); else localStorage.removeItem('hk-draft-' + c); } catch (e) { } }
 function draftOf(c) { const v = S['draft' + c] ?? localStorage.getItem('hk-draft-' + c); return v && v.trim() ? v.trim() : ''; }
@@ -625,6 +626,7 @@ function renderList() {
     if (q && !chatName(c).toLowerCase().includes(q)) return false; return true;
   });
   ids.sort((a, b) => (lastMsg(b)?.created_at || S.chats.get(b).created_at || '0').localeCompare(lastMsg(a)?.created_at || S.chats.get(a).created_at || '0'));
+  const pins = S.prefs.pinChats || []; ids.sort((a, b) => (pins.includes(b) ? 1 : 0) - (pins.includes(a) ? 1 : 0));
   if (q) { // kişiler de görünsün
     const extra = [...S.prof.values()].filter(p => p.id !== S.me.id && !p.banned && (p.name.toLowerCase().includes(q) || p.username.includes(q)) && !ids.includes(dmId(S.me.id, p.id)));
     ids.push(...extra.map(p => 'user:' + p.id));
@@ -638,7 +640,7 @@ function renderList() {
     else if (c !== S.cur && draftOf(c)) pv = `<div class="pv"><span class="drf">Taslak:</span> ${esc(draftOf(c).slice(0, 60))}</div>`;
     else pv = `<div class="pv">${lm ? (lm.sender === S.me.id ? tick(lm, true) + ' ' : (ch.kind !== 'dm' ? esc(pname(lm.sender).split(' ')[0]) + ': ' : '')) + esc(previewOf(lm)) : esc(ch.description || (ch.kind === 'channel' ? 'Duyuru kanalı' : 'Henüz mesaj yok'))}</div>`;
     const active = [...S.online.values()].some(s => s.call && s.call.chat === c);
-    return `<div class="row ${S.cur === c ? 'on' : ''}" data-c="${c}" style="animation-delay:${Math.min(i, 20) * 15}ms">${chatAvatar(c)}<div class="mid"><div class="nm">${esc(chatName(c))}${ch.kind === 'channel' ? '<span class="tag">Kanal</span>' : ''}${active ? '<span class="tag" style="background:var(--ok);color:#fff">📞 aramada</span>' : ''}</div>${pv}</div><div class="rt"><span>${lm ? fmtList(lm.created_at) : ''}</span><div style="display:flex;gap:4px;align-items:center">${muted ? I('belloff', 's') : ''}${un.n ? `<span class="badge ${un.men ? 'mention' : ''}">${un.men ? '@' : ''}${un.n}</span>` : ''}</div></div></div>`;
+    return `<div class="row ${S.cur === c ? 'on' : ''}" data-c="${c}" style="animation-delay:${Math.min(i, 20) * 15}ms">${chatAvatar(c)}<div class="mid"><div class="nm">${esc(chatName(c))}${ch.kind === 'channel' ? '<span class="tag">Kanal</span>' : ''}${active ? '<span class="tag" style="background:var(--ok);color:#fff">📞 aramada</span>' : ''}</div>${pv}</div><div class="rt"><span>${lm ? fmtList(lm.created_at) : ''}</span><div style="display:flex;gap:4px;align-items:center">${pins.includes(c) ? I('pin', 's') : ''}${muted ? I('belloff', 's') : ''}${un.n ? `<span class="badge ${un.men ? 'mention' : ''}">${un.men ? '@' : ''}${un.n}</span>` : ((S.prefs.markUnread || []).includes(c) ? '<span class="badge dot"></span>' : '')}</div></div></div>`;
   }).join('') || `<div class="empty">Sonuç yok</div>`;
   $$('.row[data-c]', L).forEach(r => { r.onclick = () => openChat(r.dataset.c); r.oncontextmenu = e => { e.preventDefault(); chatMenu(r.dataset.c, e); }; });
   $$('.row[data-u]', L).forEach(r => r.onclick = () => openChat(dmId(S.me.id, r.dataset.u)));
@@ -680,6 +682,7 @@ async function openChat(c, focusId) {
   if (S.cur && S.cur !== c) { S.reply = null; S.edit = null; trackMe({ typing: null }); }
   S.prevRead = S.prevRead || {}; if (S.prevRead[c] === undefined) S.prevRead[c] = S.reads.get(c)?.last_read || null;
   if (isMobile() && !history.state?.chat) history.pushState({ chat: c }, '');
+  if ((S.prefs.markUnread || []).includes(c)) { S.prefs.markUnread = S.prefs.markUnread.filter(x => x !== c); savePrefs(); }
   S.cur = c; $('#main')?.classList.add('chatting');
   const pane = $('#pane');
   pane.innerHTML = `
@@ -1396,6 +1399,8 @@ function chatMenu(c, anchor) {
     ['image', 'Medya, belgeler, linkler', () => gallery(c)],
     ['search', 'Sohbette ara', () => { if (S.cur !== c) openChat(c); setTimeout(toggleSearch, 50); }],
     ['spark', 'Ben yokken ne konuşuldu?', () => hkExtras.summary(c)],
+    ['pin', (S.prefs.pinChats || []).includes(c) ? 'Sohbeti üstten kaldır' : 'Sohbeti en üste sabitle', () => togglePrefList('pinChats', c)],
+    S.cur !== c && !unreadOf(c).n && ['eye', (S.prefs.markUnread || []).includes(c) ? 'Okundu olarak işaretle' : 'Okunmadı olarak işaretle', () => togglePrefList('markUnread', c)],
     [muted ? 'bell' : 'belloff', muted ? 'Sesi aç' : 'Sessize al', () => muted ? setMute(c, null) : muteSheet(c)],
     ['clock', 'Kaybolan mesajlar', () => ttlSheet(c)],
     ch.kind !== 'dm' && ['chart', 'Grup istatistikleri', () => hkExtras.groupStats(c)],
@@ -1793,6 +1798,7 @@ function updateBubble() {
 
 /* ---------- global olaylar ---------- */
 function globalKeys(e) {
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); if (isMobile() && S.cur) goBack(); const s = $('#side input'); if (s) { s.focus(); s.select(); } return; }
   if (e.key === 'Escape') { if ($('#ctx')) return closeCtx(); const ov = [...$$('.ov')].pop(); if (ov) return ov.close(); if ($('#picker')) return $('#picker').remove(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && S.cur) { e.preventDefault(); if ($('#msearch')?.classList.contains('hide')) toggleSearch(); else $('#msq')?.focus(); }
 }

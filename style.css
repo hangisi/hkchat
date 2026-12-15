@@ -462,3 +462,5 @@ html,body{background:var(--bg2)}
 .pv .drf{color:var(--warn);font-weight:600}
 /* bağlantı yok çubuğu */
 #offbar{position:absolute;left:50%;top:calc(8px + var(--sat));transform:translateX(-50%);z-index:260;background:var(--bad);color:#fff;font-size:13px;font-weight:600;padding:6px 14px;border-radius:14px;box-shadow:var(--sh);animation:pop2 .25s}
+.cam .camerr{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);width:min(340px,86%);background:#111c;color:#fff;border-radius:18px;padding:18px;text-align:center;display:flex;flex-direction:column;gap:12px;font-size:14px;z-index:3;backdrop-filter:blur(8px)}
+.row .badge.dot{min-width:12px;width:12px;height:12px;padding:0}

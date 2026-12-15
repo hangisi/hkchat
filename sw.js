@@ -1,6 +1,6 @@
 /* HK CHAT service worker: bildirimler + hızlı açılış */
-const CACHE = 'hk-v7';
-const SHELL = ['./', 'index.html', 'style.css?v=7', 'app.js?v=7', 'calls.js?v=7', 'extras.js?v=7', 'supabase.js', 'logo.svg', 'maskable.svg', 'icon-192.png', 'badge-72.png'];
+const CACHE = 'hk-v8';
+const SHELL = ['./', 'index.html', 'style.css?v=8', 'app.js?v=8', 'calls.js?v=8', 'extras.js?v=8', 'supabase.js', 'logo.svg', 'maskable.svg', 'icon-192.png', 'badge-72.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

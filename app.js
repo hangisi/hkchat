@@ -62,6 +62,7 @@ const P = {
   blur: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7" stroke-dasharray="2 3"/><circle cx="12" cy="12" r="10.5" stroke-dasharray="1 4"/>',
   chat: '<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7a8.5 8.5 0 0 1-.9-3.8A8.4 8.4 0 0 1 12.5 3h.5a8.5 8.5 0 0 1 8 8z"/>',
   min: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
+  home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h5v-6h4v6h5V9.5"/>',
   float: '<rect x="2" y="4" width="20" height="16" rx="2"/><rect x="11" y="11" width="9" height="7" rx="1" fill="currentColor"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   play: '<path d="M6 4l14 8-14 8z" fill="currentColor"/>',
@@ -223,8 +224,8 @@ function closeTop() {
 }
 function goBack() { if (history.state?.chat) history.back(); else closeChat(); }
 window.addEventListener('popstate', () => {
-  if (closeTop()) { if (S.cur && isMobile()) history.pushState({ chat: S.cur }, ''); return; }
-  if (S.cur) closeChat();
+  if (closeTop()) { if ((S.cur || S.view) && isMobile()) history.pushState({ chat: S.cur || 'home' }, ''); return; }
+  if (S.cur || S.view) closeChat();
 });
 let swipeReady = false;
 function setupSwipeBack() {
@@ -237,7 +238,7 @@ function setupSwipeBack() {
     const t = e.touches[0]; if (t.clientX > 30) return;
     if (doc.querySelector('.cam, .ed, .sv, #call:not(.mini)')) return;
     const ov = [...doc.querySelectorAll('.ov')].pop();
-    el = ov ? ov.querySelector('.sheet') : (S.cur && $('#main')?.classList.contains('chatting') ? $('#pane') : null);
+    el = ov ? ov.querySelector('.sheet') : ((S.cur || S.view) && $('#main')?.classList.contains('chatting') ? $('#pane') : null);
     if (!el) return;
     sx = t.clientX; sy = t.clientY; dx = 0; on = true; locked = false;
   }, { passive: true });
@@ -283,18 +284,24 @@ function showAuth(mode = 'login', msg = '') {
     <div class="tabs"><button data-m="login" class="${mode === 'login' ? 'on' : ''}">Giriş yap</button><button data-m="signup" class="${mode === 'signup' ? 'on' : ''}">Kayıt ol</button></div>
     <form id="af">
       ${mode === 'signup' ? '<input name="name" placeholder="Adın (ör. Ali Yılmaz)" maxlength="40" autocomplete="name" required>' : ''}
-      ${mode !== 'forgot' ? '<input name="u" placeholder="Kullanıcı adı" autocomplete="username" autocapitalize="none" required>' : ''}
-      ${mode === 'forgot' ? `<div style="font-size:13px;color:var(--ink2)">Kullanıcı adını ve <b>yeni</b> şifreni yaz. İsteğin yöneticiye gider; onaylayınca yeni şifrenle girersin.</div>
-        <input name="u" placeholder="Kullanıcı adı" autocapitalize="none" required><input name="p" type="password" placeholder="Yeni şifre (en az 6)" required><input name="note" placeholder="Yöneticiye not (ör. ben Ali)">` : `<input name="p" type="password" placeholder="Şifre" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}" required>`}
+      ${mode !== 'forgot' && mode !== 'code' ? '<input name="u" placeholder="Kullanıcı adı" autocomplete="username" autocapitalize="none" required>' : ''}
+      ${mode === 'code' ? `<div style="font-size:13px;color:var(--ink2)">Kurtarma kodunla yeni şifre belirle. Kod tek kullanımlıktır.</div>
+        <input name="u" placeholder="Kullanıcı adı" autocapitalize="none" required><input name="code" placeholder="Kurtarma kodu (ABCD-EFGH-JKLM)" autocapitalize="characters" required><input name="p" type="password" placeholder="Yeni şifre (en az 6)" required>` : ''}
+      ${mode === 'forgot' ? `<div class="fopts"><button type="button" class="opt" data-m="code">🛟<span class="grow"><b>Kurtarma kodum var</b><br><small>Kimseye sormadan hemen yeni şifre</small></span></button></div><div style="font-size:13px;color:var(--ink2)">Ya da kullanıcı adını ve <b>yeni</b> şifreni yaz. İsteğin yöneticiye gider; onaylayınca yeni şifrenle girersin.</div>
+        <input name="u" placeholder="Kullanıcı adı" autocapitalize="none" required><input name="p" type="password" placeholder="Yeni şifre (en az 6)" required><input name="note" placeholder="Yöneticiye not (ör. ben Ali)">` : mode === 'code' ? '' : `<input name="p" type="password" placeholder="Şifre" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}" required>`}
       <div class="msg">${esc(msg)}</div>
-      <button class="btn" type="submit">${mode === 'login' ? 'Giriş yap' : mode === 'signup' ? 'Hesap oluştur' : 'İsteği gönder'}</button>
-      ${mode === 'login' ? '<button type="button" class="lnk" data-m="forgot">Şifremi unuttum</button>' : mode === 'forgot' ? '<button type="button" class="lnk" data-m="login">Girişe dön</button>' : ''}
+      <button class="btn" type="submit">${mode === 'login' ? 'Giriş yap' : mode === 'signup' ? 'Hesap oluştur' : mode === 'code' ? 'Şifreyi yenile ve gir' : 'İsteği yöneticiye gönder'}</button>
+      ${mode === 'login' ? '<button type="button" class="lnk" data-m="forgot">Şifremi unuttum</button>' : mode === 'forgot' || mode === 'code' ? '<button type="button" class="lnk" data-m="login">Girişe dön</button>' : ''}
     </form></div></div>`;
   $$('[data-m]').forEach(b => b.onclick = () => showAuth(b.dataset.m));
   $('#af').onsubmit = async e => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const m = $('.msg'); const btn = $('#af .btn');
     const u = (f.u || '').trim().toLowerCase(); btn.disabled = true; m.textContent = 'Bekle…';
     try {
+      if (mode === 'code') {
+        const { data, error } = await sb.rpc('reset_with_code', { p_username: u, p_code: (f.code || '').trim(), p_new: f.p });
+        if (error) throw error; if (data !== 'ok') throw new Error(data);
+      }
       if (mode === 'forgot') {
         const { data, error } = await sb.rpc('request_reset', { p_username: u, p_password: f.p, p_note: f.note || '' });
         if (error) throw error; if (!data) throw new Error('Kullanıcı bulunamadı ya da şifre çok kısa.');
@@ -306,9 +313,21 @@ function showAuth(mode = 'login', msg = '') {
       }
       const { error } = await sb.auth.signInWithPassword({ email: u + MAIL, password: f.p });
       if (error) throw new Error(/banned/i.test(error.message) ? 'Bu hesap uygulamadan çıkarıldı.' : 'Kullanıcı adı ya da şifre yanlış.');
+      if (mode === 'code') toast('✅ Şifren yenilendi. Güvenlik bölümünden yeni bir kurtarma kodu oluşturmayı unutma.', 6000);
       boot();
     } catch (er) { m.textContent = er.message; btn.disabled = false; }
   };
+}
+
+function showPending() {
+  $('#splash')?.remove(); appEl.classList.remove('booting');
+  appEl.innerHTML = `<div id="auth"><div class="auth-card" style="text-align:center"><div class="lg">${logoSVG()}<div class="wordmark">HK CHAT</div></div>
+    <div style="font-size:40px">⏳</div><h3 style="margin:4px 0">Onay bekleniyor</h3>
+    <div style="color:var(--ink2);font-size:14px">Merhaba <b>${esc(S.me.name)}</b>! Hesabın oluşturuldu. Yönetici onayladığında uygulama kendiliğinden açılacak.</div>
+    <button class="btn" id="pChk" style="margin-top:14px">Tekrar kontrol et</button><button class="lnk" id="pOut">Çıkış yap</button></div></div>`;
+  const chk = async () => { const { data } = await sb.from('profiles').select('approved,banned').eq('id', S.me.id).single(); if (!data) { await sb.auth.signOut(); return showAuth('login', 'Kaydın reddedildi.'); } if (data.approved) { clearInterval(t); boot(); } };
+  const t = setInterval(chk, 10000);
+  $('#pChk').onclick = chk; $('#pOut').onclick = async () => { clearInterval(t); await sb.auth.signOut(); location.reload(); };
 }
 
 /* ---------- AÇILIŞ ---------- */
@@ -356,6 +375,7 @@ async function boot() {
     if (error || !me) { await sb.auth.signOut(); booted = false; return showAuth('login', 'Profil bulunamadı.'); }
     if (me.banned) { await sb.auth.signOut(); booted = false; return showAuth('login', 'Bu hesap uygulamadan çıkarıldı.'); }
     S.me = me; if (me.prefs && typeof me.prefs === 'object') { S.prefs = { ...me.prefs, ...S.prefs }; applyTheme(); }
+    if (me.approved === false) { booted = false; return showPending(); }
     await loadAll();
     renderShell();
     subscribe();
@@ -366,7 +386,7 @@ async function boot() {
     setupSwipeBack(); setupOffline();
     const q = new URLSearchParams(location.search); const c = q.get('chat');
     history.replaceState(null, '', location.pathname);
-    if (c && S.chats.has(c)) openChat(c); else if (W().innerWidth > 760) openChat('genel');
+    if (c && S.chats.has(c)) openChat(c); else if (!isMobile()) openHome();
     if (q.get('float') === '1') setTimeout(() => toast('Yüzen pencere için sağ üstteki ▣ düğmesine bas'), 1500);
   } catch (e) { console.error(e); booted = false; showAuth('login', 'Bağlantı hatası, tekrar dene.'); }
 }
@@ -385,7 +405,7 @@ async function loadAll() {
     sb.from('messages').select('*').order('created_at', { ascending: false }).limit(1500),
     sb.from('stories').select('*').order('created_at')
   ]);
-  (pr.data || []).forEach(p => S.prof.set(p.id, p));
+  (pr.data || []).forEach(p => { if (p.approved !== false || p.id === S.me.id) S.prof.set(p.id, p); });
   S.chats.clear();
   S.chats.set('genel', { id: 'genel', kind: 'group', name: 'Genel', description: 'Herkesin olduğu ana grup', members: null, admins: new Set() });
   (ch.data || []).forEach(c => S.chats.set(c.id, { ...c, members: new Set(), admins: new Set() }));
@@ -466,7 +486,7 @@ function subscribe() {
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'seen' }, p => { setSeen(p.new); const m = S.byId.get(p.new.message_id); if (m && m.sender === S.me.id) refreshMsg(m.id); })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'poll_votes' }, p => { setVote(p.eventType === 'DELETE' ? p.old : p.new, p.eventType === 'DELETE'); refreshMsg((p.new || p.old).message_id); })
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'opens' }, p => { const mm = S.opens.get(p.new.message_id) || new Map(); mm.set(p.new.user_id, p.new.opened_at); S.opens.set(p.new.message_id, mm); refreshMsg(p.new.message_id); })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, p => { if (p.new?.id) { S.prof.set(p.new.id, p.new); if (p.new.id === S.me.id) { S.me = p.new; if (p.new.banned) { sb.auth.signOut(); location.reload(); } } renderList(); if (S.cur) renderChatTop(); } })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, p => { if (p.new?.id && p.new.approved === false) { if (S.me.is_admin && p.eventType === 'INSERT') { toast(`🛡️ Yeni kayıt onay bekliyor: ${p.new.name}`, 6000); notify({ id: 'appr' + p.new.id, chat: null, sender: p.new.id, kind: 'text', body: 'Yeni kayıt onay bekliyor' }); hkSocial.approvals($('#hApprove')); } return; } if (p.new?.id) { S.prof.set(p.new.id, p.new); if (p.new.id === S.me.id) { S.me = p.new; if (p.new.banned) { sb.auth.signOut(); location.reload(); } } renderList(); if (S.cur) renderChatTop(); } })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'chats' }, () => reloadChats())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_members' }, () => reloadChats())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_settings' }, p => { const x = p.new; if (!x?.chat) return; const c = S.chats.get(x.chat); if (c) c.set = x; if (S.cur === x.chat) { renderPinned(); renderChatTop(); } })
@@ -528,7 +548,7 @@ function onMsg(p) {
   if (m.hidden_for?.includes(S.me.id)) { removeMsg(m.id); renderList(); return; }
   const mm = addMsg(m); if (!mm) return;
   if (p.eventType === 'INSERT' && !existed) {
-    if (m.sender !== S.me.id) incoming(m);
+    if (m.sender !== S.me.id) { incoming(m); if (S.cur === m.chat) hkSocial.textFX(m); }
     if (S.cur === m.chat) { appendMsg(m); if (m.sender !== S.me.id && D().visibilityState === 'visible') markRead(m.chat); }
   } else refreshMsg(m.id);
   renderList();
@@ -548,6 +568,9 @@ function previewOf(m) {
   if (m.deleted) return '🚫 Bu mesaj silindi';
   if (m.view_once) return '🔒 Tek görüntülük ' + (m.kind === 'video' ? 'video' : 'fotoğraf');
   const k = { image: '📷 Fotoğraf', video: '🎬 Video', audio: m.meta?.ptt ? '📻 Telsiz mesajı' : '🎤 Sesli mesaj', file: '📄 ' + (m.file_name || 'Belge'), sticker: '✨ Çıkartma', gif: '🎞️ GIF', poll: '📊 ' + (m.body || 'Anket'), location: '📍 Konum', call: '📞 ' + (m.body || 'Arama') };
+  if (m.kind === 'game') return hkSocial.previewGame(m);
+  if (m.kind === 'watch') return '📺 Birlikte izle: ' + (m.body || 'YouTube');
+  if (m.kind === 'video' && m.meta?.round) return '🔵 Görüntülü not';
   const base = k[m.kind] || (m.body || '');
   return (m.kind !== 'text' && m.kind !== 'poll' && m.kind !== 'call' && m.body) ? base + ' · ' + m.body : base;
 }
@@ -593,6 +616,7 @@ function renderShell() {
     <aside id="side">
       <div class="top">
         <div class="ttl"><div class="brand">${logoSVG()}<span>HK CHAT</span></div></div>
+        <button class="ib" id="bHome" title="Ana sayfa">${I('home')}</button>
         <button class="ib" id="bFloat" title="Yüzen pencere">${I('float')}</button>
         <button class="ib" id="bNew" title="Yeni sohbet / grup">${I('plus')}</button>
         <button class="ib" id="bMenu" title="Menü">${I('dots')}</button>
@@ -607,6 +631,7 @@ function renderShell() {
   $('#bMenu').onclick = e => mainMenu(e.currentTarget);
   $('#bNew').onclick = newChatSheet;
   $('#bFloat').onclick = () => goFloat();
+  $('#bHome').onclick = () => openHome();
   $('#q').oninput = e => { S.filter = e.target.value.trim().toLowerCase(); renderList(); };
   $$('.stabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; $$('.stabs button').forEach(x => x.classList.toggle('on', x === b)); renderList(); });
   renderStories(); renderList(); updateBadge();
@@ -683,6 +708,7 @@ async function openChat(c, focusId) {
   S.prevRead = S.prevRead || {}; if (S.prevRead[c] === undefined) S.prevRead[c] = S.reads.get(c)?.last_read || null;
   if (isMobile() && !history.state?.chat) history.pushState({ chat: c }, '');
   if ((S.prefs.markUnread || []).includes(c)) { S.prefs.markUnread = S.prefs.markUnread.filter(x => x !== c); savePrefs(); }
+  if (S.cur !== c) hkSocial.stopWatch(); S.view = null;
   S.cur = c; $('#main')?.classList.add('chatting');
   const pane = $('#pane');
   pane.innerHTML = `
@@ -700,7 +726,17 @@ async function openChat(c, focusId) {
   else if (focusId) jumpTo(focusId);
   markRead(c);
 }
-function closeChat() { S.cur = null; trackMe({ typing: null }); $('#main')?.classList.remove('chatting'); const p = $('#pane'); if (p) p.innerHTML = `<div class="empty">${logoSVG()}<div class="wordmark">HK CHAT</div></div>`; renderList(); }
+function closeChat() {
+  hkSocial.stopWatch(); const wasCur = S.cur; S.cur = null; S.view = null; if (wasCur) trackMe({ typing: null }); $('#main')?.classList.remove('chatting');
+  if (!isMobile()) { renderList(); return openHome(true); }
+  const p = $('#pane'); if (p) p.innerHTML = `<div class="empty">${logoSVG()}<div class="wordmark">HK CHAT</div></div>`; renderList();
+}
+function openHome(noPush) {
+  if (S.cur) { hkSocial.stopWatch(); trackMe({ typing: null }); S.cur = null; }
+  if (isMobile() && !noPush && !history.state?.chat) history.pushState({ chat: 'home' }, '');
+  hkSocial.home(); renderList();
+  if (!isMobile()) $('#main')?.classList.remove('chatting');
+}
 function renderChatTop() {
   const c = S.cur; const t = $('#chatTop'); if (!t || !c) return; const ch = S.chats.get(c);
   let sub = '';
@@ -798,7 +834,8 @@ function msgEl(m, prev) {
     const rq = m.reply_to && (S.byId.get(m.reply_to));
     if (m.reply_to) inner += `<div class="q" data-jump="${m.reply_to}"><b>${esc(rq ? (rq.sender === S.me.id ? 'Sen' : pname(rq.sender)) : (m.meta?.reply?.name || 'Mesaj'))}</b>${esc(rq ? previewOf(rq) : (m.meta?.reply?.text || '…')).slice(0, 140)}</div>`;
     inner += bodyHTML(m, hlq);
-    if (m.kind === 'sticker' || m.kind === 'gif') bcls = 'sticker';
+    if (m.kind === 'sticker' || m.kind === 'gif' || m.meta?.round) bcls = 'sticker';
+    if (m.kind === 'game') bcls = 'gamebox';
   }
   const tr = m.meta?.tr ? `<div class="vx">🌐 ${esc(m.meta.tr)}</div>` : '';
   const foreign = !m.deleted && m.kind === 'text' && !me && looksForeign(m.body) && !m.meta?.tr;
@@ -831,7 +868,9 @@ function bodyHTML(m, hlq) {
   switch (m.kind) {
     case 'text': return `<div class="txt ${onlyEmoji(m.body) ? 'big' : ''}">${fmtText(m.body, hlq)}</div>${m.meta?.preview?.title ? linkPrev(m.meta.preview) : ''}`;
     case 'image': return `<img class="media" src="${u}" loading="lazy" data-lb alt="">${cap}`;
-    case 'video': return `<video class="media" src="${u}#t=0.1" preload="metadata" data-lb playsinline></video>${cap}`;
+    case 'video': return m.meta?.round ? hkSocial.roundHTML(m) : `<video class="media" src="${u}#t=0.1" preload="metadata" data-lb playsinline></video>${cap}`;
+    case 'game': return hkSocial.gameHTML(m);
+    case 'watch': return hkSocial.watchHTML(m);
     case 'audio': return voiceHTML(m);
     case 'file': { const ext = (m.file_name || '').split('.').pop().slice(0, 4).toUpperCase() || 'DOSYA'; return `<a class="file" href="${u}" target="_blank" rel="noopener" download="${esc(m.file_name || '')}"><div class="ext">${esc(ext)}</div><div style="min-width:0"><div class="fn">${esc(m.file_name || 'Belge')}</div><div class="fs">${fmtSize(m.file_size)} · ${esc((m.mime || '').split('/').pop())}</div></div>${I('dl')}</a>${cap}`; }
     case 'sticker': case 'gif': return `<img src="${u || esc(m.body || '')}" loading="lazy" data-lb alt="">`;
@@ -895,6 +934,12 @@ function wireMsg(el, m) {
   el.querySelector('[data-voters]')?.addEventListener('click', () => votersInfo(m));
   if (m.kind === 'call' && !m.deleted) b.addEventListener('click', () => hkCalls.start(m.chat, !!m.meta?.video));
   const v = el.querySelector('[data-voice]'); if (v) wireVoice(v, m);
+  if (!m.deleted) {
+    if (m.kind === 'game') hkSocial.wireGame(el, m);
+    if (m.kind === 'watch') el.querySelector('[data-watch]')?.addEventListener('click', e => { e.stopPropagation(); hkSocial.watch(m); });
+    if (m.meta?.round) hkSocial.wireRound(el);
+    if (m.kind === 'text') hkSocial.animEmoji(el, m);
+  }
 }
 let curAudio = null;
 function wireVoice(v, m) {
@@ -1013,8 +1058,8 @@ async function openOnce(m) {
 }
 function lightbox(m) {
   if (m.kind === 'sticker' || m.kind === 'gif') return;
-  const media = visibleMsgs(m.chat).filter(x => ['image', 'video'].includes(x.kind) && !x.deleted && !x.view_once);
-  let i = media.indexOf(m);
+  let media = m.chat ? visibleMsgs(m.chat).filter(x => ['image', 'video'].includes(x.kind) && !x.deleted && !x.view_once && !x.meta?.round) : [m];
+  let i = media.indexOf(m); if (i < 0) { media = [m]; i = 0; }
   const lb = h(`<div class="lb"><div class="lbc" style="display:contents"></div><button class="ib x">${I('x')}</button><button class="ib dl">${I('dl')}</button><button class="ib" style="position:absolute;left:10px;top:50%;color:#fff;background:#fff2" data-p>${I('back')}</button><button class="ib" style="position:absolute;right:10px;top:50%;color:#fff;background:#fff2;transform:rotate(180deg)" data-n>${I('back')}</button><div class="inf"></div></div>`);
   const show = () => { const x = media[i]; lb.querySelector('.lbc').innerHTML = x.kind === 'video' ? `<video src="${esc(x.file_url)}" controls autoplay playsinline></video>` : `<img src="${esc(x.file_url)}" alt="">`; lb.querySelector('.inf').textContent = `${pname(x.sender)} · ${fmtFull(x.created_at)}${x.body ? ' · ' + x.body : ''}`; };
   lb.querySelector('.x').onclick = () => lb.remove();
@@ -1161,7 +1206,11 @@ function renderComposer() {
   });
   $('#bEmoji').onclick = e => togglePicker();
   $('#bAttach').onclick = toggleAttach;
-  $('#bCam').onclick = () => hkExtras.camera();
+  { const bc = $('#bCam'); let lt = null, longP = false;
+    bc.addEventListener('pointerdown', () => { longP = false; lt = setTimeout(() => { longP = true; vib(25); hkSocial.roundNote(); }, 450); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => bc.addEventListener(ev, () => clearTimeout(lt)));
+    bc.onclick = () => { if (!longP) hkExtras.camera(); longP = false; };
+    bc.title = 'Kamera (basılı tut: görüntülü not)'; }
   const sendBtn = $('#sendBtn');
   sendBtn.onclick = () => { if (ta.value.trim() || S.edit) submit(); };
   hkExtras.wireRecord(sendBtn, () => !ta.value.trim() && !S.edit);
@@ -1223,7 +1272,7 @@ async function sendMsg(row, chat) {
   const ins = { ...m }; delete ins.created_at; delete ins.expires_at;
   const { data, error } = await sb.from('messages').insert(ins).select().single();
   if (error) { removeMsg(m.id); renderList(); errT(error); return null; }
-  addMsg(data); sndSent(); trackMe({ typing: null });
+  addMsg(data); sndSent(); trackMe({ typing: null }); if (chat === S.cur) hkSocial.textFX(data);
   return data;
 }
 async function sendText(t) {
@@ -1292,6 +1341,9 @@ function toggleAttach() {
     ['file', 'Belge', '#3a86ff', () => pickFile('*/*', true).then(f => f.length && handleFiles(f, { kind: 'file', direct: true }))],
     ['loc', 'Konum', '#06d6a0', () => hkExtras.location()],
     ['poll', 'Anket', '#ff9f43', () => hkExtras.poll()],
+    ['video', 'Görüntülü not', '#7c3aed', () => hkSocial.roundNote()],
+    ['spark', 'Oyunlar', '#f59e0b', () => hkSocial.gamesSheet()],
+    ['play', 'Birlikte izle', '#ef4444', () => hkSocial.watchCreate()],
     ['once', 'Tek görüntülük', '#e11d48', () => pickFile('image/*,video/*').then(f => f.length && sendFile(f[0], { once: true }))],
     ['sticker', 'Çıkartma yap', '#4f46e5', () => pickFile('image/*').then(f => f.length && hkExtras.makeSticker(f[0]))],
     ['vol', 'Sesli oku', '#118ab2', () => { const t = $('#ta')?.value.trim(); if (t) speak(t); else toast('Önce bir şey yaz, sonra sesli okutabilirsin'); }]
@@ -1378,7 +1430,9 @@ function onPTT(p) {
 /* ---------- ana menü ---------- */
 function mainMenu(anchor) {
   menuAt(anchor, [
+    ['home', 'Ana sayfa', () => openHome()],
     ['user', 'Profilim', () => myProfile()],
+    ['key', 'Güvenlik (şifre, kurtarma kodu)', () => hkSocial.security()],
     ['users', 'Yeni grup', () => groupCreate()],
     S.me.is_admin && ['mega', 'Yeni duyuru kanalı', () => groupCreate('channel')],
     ['image', 'Tüm medya ve belgeler', () => gallery(null)],
@@ -1434,7 +1488,8 @@ async function toggleBlock(u) {
 }
 
 /* ---------- profil ---------- */
-function profileSheet(u) {
+function profileSheet(u) { return hkSocial.profile(u); }
+function profileSheetOld(u) {
   const p = S.prof.get(u); if (!p) return;
   if (u === S.me.id) return myProfile();
   const common = [...S.chats.values()].filter(c => c.kind !== 'dm' && (c.id === 'genel' || c.members.has(u)) && (c.id === 'genel' || c.members.has(S.me.id)));
@@ -1455,7 +1510,8 @@ function profileSheet(u) {
   $$('.row[data-c]', b).forEach(r => r.onclick = () => { ov.close(); openChat(r.dataset.c); });
   $$('.gi', b).forEach(g => g.onclick = () => { const m = S.byId.get(g.dataset.m); ov.close(); lightbox(m); });
 }
-function myProfile() {
+function myProfile() { return hkSocial.profile(S.me.id); }
+function myProfileOld() {
   const p = S.me;
   const ov = sheet('Profilim', `<div style="display:flex;flex-direction:column;align-items:center;gap:10px"><div style="position:relative;cursor:pointer" id="pAv">${avHTML(p, 'xl')}<span style="position:absolute;right:4px;bottom:4px;background:var(--acc);border-radius:50%;padding:7px;color:#fff;display:flex">${I('camera')}</span></div><div style="color:var(--ink3)">@${esc(p.username)}</div></div>
     <label>Adın<input id="pName" value="${esc(p.name)}" maxlength="40"></label>
@@ -1472,7 +1528,8 @@ function myProfile() {
   ov.body.querySelector('#pPw').onclick = async () => { ov.close(); changePw(); };
   ov.body.querySelector('#pRm')?.addEventListener('click', async () => { await sb.from('profiles').update({ avatar_url: null }).eq('id', S.me.id); S.me.avatar_url = null; ov.close(); renderList(); });
 }
-async function changePw() {
+async function changePw() { return hkSocial.security(); }
+async function changePwOld() {
   const r = await prompt2('Şifre değiştir', [{ name: 'a', label: 'Yeni şifre (en az 6)', type: 'password' }, { name: 'b', label: 'Yeni şifre (tekrar)', type: 'password' }], 'Değiştir'); if (!r) return;
   if (r.a.length < 6) return toast('Şifre en az 6 karakter olmalı'); if (r.a !== r.b) return toast('Şifreler aynı değil');
   const { error } = await sb.auth.updateUser({ password: r.a }); if (error) return errT(error); toast('🔑 Şifren değişti');
@@ -1662,6 +1719,8 @@ async function adminPanel() {
     <div class="stat"><div><b>${s.users ?? '-'}</b><span>kullanıcı</span></div><div><b>${s.messages ?? '-'}</b><span>toplam mesaj</span></div><div><b>${s.today ?? '-'}</b><span>bugün</span></div><div><b>${s.media ?? '-'}</b><span>medya</span></div><div><b>${s.groups ?? '-'}</b><span>grup / kanal</span></div><div><b>${fmtSize(s.storage || 0)}</b><span>depolama (1 GB'tan)</span></div></div>
     <div style="height:8px;background:var(--panel2);border-radius:6px;overflow:hidden"><div style="height:100%;width:${Math.min(100, (s.storage || 0) / 1073741824 * 100)}%;background:var(--accg)"></div></div>
     <div class="sec">🏆 En aktifler</div>${top.map((t, i) => `<div class="row">${['🥇', '🥈', '🥉', '4.', '5.'][i]} ${avHTML(S.prof.get(t.sender), 's')}<div class="mid"><div class="nm">${esc(pname(t.sender))}</div></div><b>${t.n}</b></div>`).join('')}
+    <div id="admAppr"></div>
+    <label class="chk"><input type="checkbox" id="admReq"> 🛡️ Yeni kayıtlar benim onayımı beklesin</label>
     <div class="sec">🔑 Şifre sıfırlama istekleri (${(rs || []).length})</div>
     ${(rs || []).map(r => `<div class="row" data-r="${r.id}"><div class="mid"><div class="nm">@${esc(r.username)}</div><div class="pv">${esc(r.note || '')} · ${fmtFull(r.created_at)}</div></div><button class="btn sm" data-ok>Onayla</button><button class="btn sm ghost" data-no>Reddet</button></div>`).join('') || '<div style="color:var(--ink3);font-size:13px">Bekleyen istek yok</div>'}
     <div style="font-size:12px;color:var(--ink3)">Onaylayınca kullanıcı, istekte yazdığı yeni şifreyle girebilir.</div>
@@ -1674,6 +1733,8 @@ async function adminPanel() {
     r.querySelector('[data-no]').onclick = async () => { const { error } = await sb.rpc('reject_reset', { p_id: r.dataset.r }); if (error) return errT(error); r.remove(); };
   });
   body.querySelector('[data-pw]').onclick = () => { ov.close(); changePw(); };
+  hkSocial.approvals(body.querySelector('#admAppr'));
+  sb.from('app_config').select('value').eq('key', 'require_approval').maybeSingle().then(({ data }) => { const c = body.querySelector('#admReq'); c.checked = data ? data.value !== false : true; c.onchange = async () => { const { error } = await sb.rpc('set_config_value', { p_key: 'require_approval', p_value: c.checked }); if (error) return errT(error); toast(c.checked ? 'Yeni kayıtlar onay bekleyecek' : 'Yeni kayıtlar doğrudan girebilecek'); }; });
   const { data: all } = await sb.from('profiles').select('*').order('name');
   (all || []).forEach(p => S.prof.set(p.id, p));
   body.querySelector('.ul').innerHTML = (all || []).map(p => `<div class="row" data-u="${p.id}">${avHTML(p, 's')}<div class="mid"><div class="nm">${esc(p.name)} ${p.is_admin ? '<span class="tag">Yönetici</span>' : ''}${p.banned ? '<span class="tag" style="background:var(--bad);color:#fff">Çıkarıldı</span>' : ''}</div><div class="pv">@${esc(p.username)} · ${esc(lastSeenTxt(p.id))}</div></div>${I('dots')}</div>`).join('');
@@ -1682,6 +1743,7 @@ async function adminPanel() {
 function adminUser(u, after) {
   const p = S.prof.get(u); const me = u === S.me.id;
   menuAt(appEl.querySelector(`.ul .row[data-u="${u}"]`) || appEl, [
+    ['user', 'Kullanıcı adını değiştir', async () => { const r = await prompt2(`${p.name} için yeni kullanıcı adı`, [{ name: 'u', label: 'Kullanıcı adı', type: 'text' }], 'Değiştir'); if (!r) return; const { data, error } = await sb.rpc('change_username', { p_new: r.u, p_user: u }); if (error) return errT(error); if (data !== 'ok') return toast(data); toast('Kullanıcı adı değişti: @' + r.u.toLowerCase()); after && after(); }],
     ['key', 'Şifresini belirle', async () => { const r = await prompt2(`${p.name} için yeni şifre`, [{ name: 'p', label: 'Yeni şifre (en az 6)', type: 'text' }], 'Ayarla'); if (!r) return; const { error } = await sb.rpc('admin_set_password', { p_user: u, p_password: r.p }); if (error) return errT(error); toast('🔑 Şifre ayarlandı: ' + r.p, 5000); }],
     !me && [p.is_admin ? 'user' : 'shield', p.is_admin ? 'Yöneticiliği al' : 'Yönetici yap', async () => { const { error } = await sb.rpc('set_admin', { p_user: u, p_value: !p.is_admin }); if (error) return errT(error); toast(p.is_admin ? 'Yöneticilik alındı' : '🛡️ Yönetici yapıldı'); after && after(); }],
     !me && !p.banned && ['block', 'Uygulamadan çıkar', async () => { if (!await ask('Uygulamadan çıkar', `${esc(p.name)} uygulamaya bir daha giremeyecek. (Sonra geri alabilirsin.)`, 'Çıkar', true)) return; const { error } = await sb.rpc('admin_remove_user', { p_user: u }); if (error) return errT(error); toast('Kullanıcı çıkarıldı'); after && after(); }, 'red'],
@@ -1809,7 +1871,7 @@ sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT' && booted) location.
 setInterval(() => { // kaybolan mesajları ekrandan da kaldır
   const now = new Date().toISOString(); for (const m of [...S.byId.values()]) if (m.expires_at && m.expires_at < now) removeMsg(m.id);
 }, 30000);
-window.HK = { S, sb, $, $$, h, esc, I, D, W, appEl, sheet, overlay, ask, prompt2, toast, errT, avHTML, pname, chatName, chatAvatar, members, sendMsg, sendFile, upload, handleFiles, fmtDur, fmtT, fmtFull, fmtSize, vib, beep, trackMe, isDM, dmId, openChat, renderList, renderCallBanner, menuAt, canPost, previewOf, pickFile, notify, visibleMsgs, mentionsMe, isMuted, togglePicker, renderStories, renderMsgs, refreshMsg, loadOlder, pip, floatState, colorOf, initials, lastSeenTxt, actx, speak, chatSet, isChatAdmin, pttSend, unreadOf };
+window.HK = { S, sb, $, $$, h, esc, I, D, W, appEl, sheet, overlay, ask, prompt2, toast, errT, avHTML, pname, chatName, chatAvatar, members, sendMsg, sendFile, upload, handleFiles, fmtDur, fmtT, fmtFull, fmtSize, vib, beep, trackMe, isDM, dmId, openChat, renderList, renderCallBanner, menuAt, canPost, previewOf, pickFile, notify, visibleMsgs, mentionsMe, isMuted, togglePicker, renderStories, renderMsgs, refreshMsg, loadOlder, pip, floatState, colorOf, initials, lastSeenTxt, actx, speak, chatSet, isChatAdmin, pttSend, unreadOf, lastMsg, logoSVG, goBack, isMobile, groupCreate, lightbox, gallery, toggleBlock, adminUser, fmtText, upload: (f, n) => upload(f, n), closeChat };
 window.addEventListener('DOMContentLoaded', start);
 (function earlyTheme() { // açılış ekranı temaya uygun gelsin
   try { const p = JSON.parse(localStorage.getItem('hk-prefs') || '{}'); if (p.accent === 'emerald' || p.accent === 'graphite') document.body.classList.add('th-' + p.accent); if (p.theme === 'light') document.body.classList.add('light'); } catch (e) { }

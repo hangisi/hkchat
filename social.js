@@ -173,7 +173,7 @@ window.hkSocial = (() => {
         <div class="sec" style="margin:6px 4px 0">${ICO.feed} Akış</div>
         <div data-feed=""><div class="pempty">Yükleniyor…</div></div>
       </div></div>`;
-    $('#main')?.classList.add('chatting'); S.view = 'home';
+    $('#main')?.classList.add('chatting'); S.view = 'home'; H.emit('home', pane);
     $('#hBack')?.addEventListener('click', () => H.goBack());
     $('#hProf').onclick = () => profile(S.me.id);
     $$('.hun .row', pane).forEach(r => r.onclick = () => H.openChat(r.dataset.c));
@@ -225,6 +225,7 @@ window.hkSocial = (() => {
     </div>`);
     const ov = H.sheet(me ? 'Profilim' : 'Profil', body, { wide: true });
     ov.el?.classList.add('profsheet');
+    H.emit('profile', body, p, ov);
     renderFeed(body.querySelector('[data-feed]'), u);
     if (me) wireComposer(body.querySelector('.pcomp'));
     $$('.ptabs button', body).forEach(b => b.onclick = () => { $$('.ptabs button', body).forEach(x => x.classList.toggle('on', x === b)); $$('.ptab', body).forEach(t => t.classList.toggle('hide', t.dataset.tab !== b.dataset.t)); });
@@ -284,6 +285,7 @@ window.hkSocial = (() => {
       <div data-code></div>
     </div>`);
     H.sheet('Güvenlik', body);
+    H.emit('security', body);
     const msg = body.querySelector('.msg');
     body.querySelector('[data-pw]').onclick = async () => {
       const o = body.querySelector('[data-o]').value, a = body.querySelector('[data-n1]').value, b = body.querySelector('[data-n2]').value;
@@ -349,12 +351,13 @@ window.hkSocial = (() => {
     if (kind === 'coin') return H.sendMsg({ kind: 'game', body: '🪙 Yazı tura', meta: { game: 'coin', v: Math.random() < .5 ? 'Yazı' : 'Tura' } }, chat);
   }
   function gamesSheet() {
-    const it = [['xox', `<span class="gxo">${ICO.x}${ICO.o}</span>`, 'XOX', 'İki kişilik, ilk dokunan rakip olur'], ['quiz', tile('bulb', 'q2'), 'Bilgi yarışması', 'Herkes cevaplar, kim bildi görünür'], ['dice', dieSVG(5), 'Zar at', 'Şansını dene'], ['coin', coinSVG('Tura'), 'Yazı tura', 'Karar veremeyenlere']];
+    const it = [['xox', `<span class="gxo">${ICO.x}${ICO.o}</span>`, 'XOX', 'İki kişilik, ilk dokunan rakip olur'], ['quiz', tile('bulb', 'q2'), 'Bilgi yarışması', 'Herkes cevaplar, kim bildi görünür'], ['dice', dieSVG(5), 'Zar at', 'Şansını dene'], ['coin', coinSVG('Tura'), 'Yazı tura', 'Karar veremeyenlere'], ...(window.hkMore ? hkMore.gameTiles() : [])];
     const body = h(`<div class="games">${it.map(([k, e, t, d]) => `<button data-g="${k}"><span class="ge">${e}</span><b>${t}</b><small>${d}</small></button>`).join('')}</div>`);
     const ov = H.sheet('Oyunlar', body);
-    $$('[data-g]', body).forEach(b => b.onclick = () => { ov.close(); newGame(b.dataset.g); });
+    $$('[data-g]', body).forEach(b => b.onclick = () => { ov.close(); if (window.hkMore?.isGame(b.dataset.g)) hkMore.newGame(b.dataset.g); else newGame(b.dataset.g); });
   }
   function gameHTML(m) {
+    if (window.hkMore?.isGame(m.meta?.game)) return hkMore.gameHTML(m);
     const g = m.meta || {}; const n = u => esc((H.pname(u) || '?').split(' ')[0]);
     if (g.game === 'xox') {
       const [px, po] = g.p || []; const turnU = g.t === 0 ? px : po;
@@ -373,6 +376,7 @@ window.hkSocial = (() => {
   }
   const G_LIVE = new Set();
   function wireGame(el, m) {
+    if (window.hkMore?.isGame(m.meta?.game)) return hkMore.wireGame(el, m);
     $$('[data-cell]', el).forEach(b => b.onclick = async e => { e.stopPropagation(); if (b.classList.contains('f') || m.meta?.w) return; H.vib(10); const { data, error } = await sb.rpc('game_move', { p_msg: m.id, p_cell: +b.dataset.cell }); if (error) return H.errT(error); if (data !== 'ok') H.toast(data); });
     $$('[data-qa]', el).forEach(b => b.onclick = async e => { e.stopPropagation(); const { data, error } = await sb.rpc('quiz_answer', { p_msg: m.id, p_idx: +b.dataset.qa }); if (error) return H.errT(error); if (data !== 'ok') return H.toast(data); if (+b.dataset.qa === m.meta.a) confetti(.5); else H.vib([40, 40, 40]); });
     el.querySelector('[data-rematch]')?.addEventListener('click', e => { e.stopPropagation(); if (S.cur === m.chat) newGame('xox'); });
@@ -385,11 +389,11 @@ window.hkSocial = (() => {
       else if (G_LIVE.has(m.id)) { G_LIVE.delete(m.id); const win = g.w === 'x' ? g.p[0] : g.p[1]; if (win === S.me.id) setTimeout(() => confetti(.9), 60); else if (g.w === 'd') H.toast('🤝 Berabere'); }
     }
   }
-  function previewGame(m) { const g = m.meta?.game; return g === 'xox' ? '🎮 XOX oyunu' : g === 'quiz' ? '🧠 Bilgi yarışması' : g === 'dice' ? `🎲 Zar: ${m.meta.v}` : g === 'coin' ? `🪙 ${m.meta.v}` : '🎮 Oyun'; }
+  function previewGame(m) { const g = m.meta?.game; if (window.hkMore?.isGame(g)) return hkMore.previewGame(m); return g === 'xox' ? '🎮 XOX oyunu' : g === 'quiz' ? '🧠 Bilgi yarışması' : g === 'dice' ? `🎲 Zar: ${m.meta.v}` : g === 'coin' ? `🪙 ${m.meta.v}` : '🎮 Oyun'; }
 
   /* ================= KONFETİ / EFEKTLER ================= */
   function confetti(power = 1) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('anim-off')) return;
     const doc = H.D(); const cv = doc.createElement('canvas'); cv.className = 'confetti'; doc.body.appendChild(cv);
     const W = cv.width = doc.defaultView.innerWidth, Hh = cv.height = doc.defaultView.innerHeight; const x = cv.getContext('2d');
     const cols = ['#3b82f6', '#60a5fa', '#22d3ee', '#a78bfa', '#f472b6', '#facc15', '#34d399'];
@@ -397,24 +401,24 @@ window.hkSocial = (() => {
     let f = 0; (function loop() { x.clearRect(0, 0, W, Hh); for (const p of ps) { p.vy += .45; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.a += p.va; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; x.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); x.restore(); } if (++f < 150) requestAnimationFrame(loop); else cv.remove(); })();
   }
   const FX = [[/\b(tebrikler|tebrik ederim|helal|bravo|kutlarım)\b/i, () => confetti(1)], [/(iyi ki doğdun|doğum günün kutlu|nice yıllara)/i, () => { confetti(1); emojiRain('🎂🎉🎈🥳'); }], [/(seni seviyorum|❤️❤️|aşkım)/i, () => emojiRain('❤️💖💕')], [/^(hahaha+|ahaha+|😂😂+)/i, () => emojiRain('😂🤣')]];
-  function textFX(m) { if (m.kind !== 'text' || !m.body || m.deleted || Date.now() - new Date(m.created_at) > 15000) return; for (const [re, f] of FX) if (re.test(m.body)) { f(); break; } }
+  function textFX(m) { if (m.kind !== 'text' || !m.body || m.deleted || Date.now() - new Date(m.created_at) > 15000) return; if (window.hkFx?.textFX(m)) return; for (const [re, f] of FX) if (re.test(m.body)) { f(); break; } }
   function emojiRain(set) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('anim-off')) return;
     const doc = H.D(); const em = [...new Intl.Segmenter('tr', { granularity: 'grapheme' }).segment(set)].map(s => s.segment);
     for (let i = 0; i < 26; i++) { const s = doc.createElement('span'); s.className = 'erain'; s.textContent = em[i % em.length]; s.style.left = Math.random() * 100 + 'vw'; s.style.animationDelay = Math.random() * 1.2 + 's'; s.style.fontSize = 18 + Math.random() * 22 + 'px'; doc.body.appendChild(s); setTimeout(() => s.remove(), 4200); }
   }
 
   /* ================= BİRLİKTE İZLE (YouTube) ================= */
   const ytId = u => { const m = String(u || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/); return m ? m[1] : null; };
-  async function watchCreate() {
-    const r = await H.prompt2('Birlikte izle', [{ name: 'u', label: 'YouTube linki', type: 'text' }], 'Gönder'); if (!r) return;
+  async function watchCreate(music) {
+    const r = await H.prompt2(music ? 'Birlikte dinle' : 'Birlikte izle', [{ name: 'u', label: music ? 'YouTube şarkı linki' : 'YouTube linki', type: 'text' }], 'Gönder'); if (!r) return;
     const id = ytId(r.u); if (!id) return H.toast('Geçerli bir YouTube linki değil');
     let title = '';
     try { const j = await (await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}&format=json`)).json(); title = j.title || ''; } catch (e) { }
-    const m = await H.sendMsg({ kind: 'watch', body: title || 'YouTube videosu', meta: { yt: id } });
+    const m = await H.sendMsg({ kind: 'watch', body: title || (music ? 'Şarkı' : 'YouTube videosu'), meta: { yt: id, ...(music ? { music: true } : {}) } });
     if (m) watch(m);
   }
-  function watchHTML(m) { const id = esc(m.meta?.yt || ''); return `<div class="watchc" data-watch><div class="wth" style="background-image:url('https://i.ytimg.com/vi/${id}/hqdefault.jpg')"><span class="wp"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5.5v13l11-6.5z" fill="#fff"/></svg></span></div><div class="wtt"><b class="wtl">${ICO.tv} Birlikte izle</b><div>${esc(m.body || '')}</div><small>Dokun: herkes aynı anda izler, sohbet devam eder</small></div></div>`; }
+  function watchHTML(m) { const id = esc(m.meta?.yt || ''); if (m.meta?.music) return `<div class="watchc music" data-watch><div class="vinyl"><div class="vl" style="background-image:url('https://i.ytimg.com/vi/${id}/hqdefault.jpg')"></div></div><div class="wtt"><b class="wtl">${ICO.tv} Birlikte dinle</b><div>${esc(m.body || '')}</div><small>Dokun: herkes aynı şarkıyı aynı anda dinler</small></div></div>`; return `<div class="watchc" data-watch><div class="wth" style="background-image:url('https://i.ytimg.com/vi/${id}/hqdefault.jpg')"><span class="wp"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5.5v13l11-6.5z" fill="#fff"/></svg></span></div><div class="wtt"><b class="wtl">${ICO.tv} Birlikte izle</b><div>${esc(m.body || '')}</div><small>Dokun: herkes aynı anda izler, sohbet devam eder</small></div></div>`; }
   let W = null; // { msg, ch, player, ignore, box }
   let ytReady = null;
   function loadYT() {
@@ -431,7 +435,8 @@ window.hkSocial = (() => {
     if (W?.msg === m.id) return; stopWatch();
     if (S.cur !== m.chat) await H.openChat(m.chat);
     const pane = $('#pane'); const anchor = $('#msgs', pane); if (!anchor) return;
-    const box = h(`<div id="watchBar"><div class="wv"><div id="ytp"></div></div><div class="wbar"><span class="wtl">${ICO.tv} Birlikte izleniyor · <b data-n>1</b> kişi</span><span class="grow"></span><button class="ib" data-sync title="Herkesi bana eşitle">${I('flip')}</button><button class="ib" data-x title="Kapat">${I('x')}</button></div></div>`);
+    const mus = !!m.meta?.music;
+    const box = h(`<div id="watchBar" class="${mus ? 'music' : ''}">${mus ? `<div class="vinyl spin"><div class="vl" style="background-image:url('https://i.ytimg.com/vi/${esc(m.meta.yt)}/hqdefault.jpg')"></div></div>` : ''}<div class="wv"><div id="ytp"></div></div><div class="wbar"><span class="wtl">${ICO.tv} ${mus ? `<span class="wmt">${esc(m.body || 'Şarkı')}</span> · ` : 'Birlikte izleniyor · '}<b data-n>1</b> kişi</span><span class="grow"></span><button class="ib" data-sync title="Herkesi bana eşitle">${I('flip')}</button><button class="ib" data-x title="Kapat">${I('x')}</button></div></div>`);
     anchor.before(box);
     W = { msg: m.id, chat: m.chat, box, ignore: 0, player: null };
     box.querySelector('[data-x]').onclick = stopWatch;
@@ -502,6 +507,9 @@ window.hkSocial = (() => {
   function roundHTML(m) { return `<div class="round ${m.meta?.mirror ? 'mir' : ''}" data-round><video src="${esc(m.file_url)}#t=0.1" playsinline preload="metadata" loop></video><span class="rplay"><svg viewBox="0 0 24 24" width="40" height="40"><path d="M8 5.5v13l11-6.5z" fill="#fff"/></svg></span>${m.meta?.dur ? `<span class="rdur">${H.fmtDur(m.meta.dur)}</span>` : ''}</div>`; }
   function wireRound(el) {
     const r = el.querySelector('[data-round]'); if (!r) return; const v = r.querySelector('video');
+    const sp = h('<button class="rspd" title="Hız">1x</button>'); r.appendChild(sp); const RT = [1, 1.5, 2]; let ri = 0;
+    sp.onclick = e => { e.stopPropagation(); ri = (ri + 1) % 3; sp.textContent = RT[ri] + 'x'; v.playbackRate = RT[ri]; };
+    v.onplay = () => { v.playbackRate = RT[ri]; };
     r.onclick = e => { e.stopPropagation(); $$('.round.playing video').forEach(x => { if (x !== v) { x.pause(); x.closest('.round').classList.remove('playing'); } }); if (v.paused) { v.muted = false; v.currentTime = v.currentTime || 0; v.play().catch(() => { }); r.classList.add('playing'); } else { v.pause(); r.classList.remove('playing'); } };
     v.onended = () => r.classList.remove('playing');
   }

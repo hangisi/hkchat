@@ -16,6 +16,9 @@ const $$ = (s, r) => [...(r || appEl).querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function h(html) { const t = D().createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const HOOKS = {};
+function on(n, f) { (HOOKS[n] = HOOKS[n] || []).push(f); }
+function emit(n, ...a) { for (const f of HOOKS[n] || []) { try { f(...a); } catch (e) { console.error('hook ' + n, e); } } }
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'x' + Math.random().toString(36).slice(2) + Date.now());
 const P = {
   dots: '<circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/>',
@@ -364,8 +367,11 @@ function applyTheme() {
     ['--accg', '--me', '--me2', '--acc', '--acc2'].forEach(k => d.documentElement.style.removeProperty(k)); // eski renk ayarlarını temizle
     d.body.classList.toggle('th-emerald', S.prefs.accent === 'emerald');
     d.body.classList.toggle('th-graphite', S.prefs.accent === 'graphite');
+    d.body.classList.toggle('th-neon', S.prefs.accent === 'neon');
+    d.body.classList.toggle('th-gold', S.prefs.accent === 'gold');
+    emit('theme', d);
   }
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', S.prefs.theme === 'light' ? '#ffffff' : ({ emerald: '#03100c', graphite: '#0a0b0e' }[S.prefs.accent] || '#060b17'));
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', S.prefs.theme === 'light' ? '#ffffff' : ({ emerald: '#03100c', graphite: '#0a0b0e', neon: '#05010d', gold: '#0d0a05' }[S.prefs.accent] || '#060b17'));
 }
 
 async function boot() {
@@ -386,9 +392,10 @@ async function boot() {
     setInterval(() => { if (D().visibilityState === 'visible') sb.from('profiles').update({ last_seen: new Date().toISOString() }).eq('id', S.me.id).then(() => { }); }, 60000);
     sb.from('profiles').update({ last_seen: new Date().toISOString() }).eq('id', S.me.id).then(() => { });
     setupSwipeBack(); setupOffline();
-    const q = new URLSearchParams(location.search); const c = q.get('chat');
+    const q = new URLSearchParams(location.search); const c = q.get('chat'); const go = q.get('go');
     history.replaceState(null, '', location.pathname);
     if (c && S.chats.has(c)) openChat(c); else if (!isMobile()) openHome();
+    emit('boot', go);
     if (q.get('float') === '1') setTimeout(() => toast('Yüzen pencere için sağ üstteki ▣ düğmesine bas'), 1500);
   } catch (e) { console.error(e); booted = false; showAuth('login', 'Bağlantı hatası, tekrar dene.'); }
 }
@@ -457,7 +464,7 @@ function addMsg(m, silent) {
   else { let i = arr.length; while (i > 0 && arr[i - 1].created_at > m.created_at) i--; arr.splice(i, 0, m); }
   return m;
 }
-function removeMsg(id) { const m = S.byId.get(id); if (!m) return; S.byId.delete(id); const arr = S.msgs.get(m.chat) || []; const i = arr.indexOf(m); if (i >= 0) arr.splice(i, 1); $(`[data-id="${id}"]`)?.remove(); }
+function removeMsg(id) { const m = S.byId.get(id); if (!m) return; S.byId.delete(id); const arr = S.msgs.get(m.chat) || []; const i = arr.indexOf(m); if (i >= 0) arr.splice(i, 1); const el = $(`[data-id="${id}"]`); if (el) { emit('dust', el); el.remove(); } }
 
 async function loadMeta(ids) {
   if (!ids.length) return;
@@ -550,6 +557,7 @@ function onMsg(p) {
   if (m.hidden_for?.includes(S.me.id)) { removeMsg(m.id); renderList(); return; }
   const mm = addMsg(m); if (!mm) return;
   if (p.eventType === 'INSERT' && !existed) {
+    emit('newMsg', m);
     if (m.sender !== S.me.id) { incoming(m); if (S.cur === m.chat) hkSocial.textFX(m); }
     if (S.cur === m.chat) { appendMsg(m); if (m.sender !== S.me.id && D().visibilityState === 'visible') markRead(m.chat); }
   } else refreshMsg(m.id);
@@ -651,7 +659,9 @@ function renderList() {
   const ids = [...S.chats.keys()].filter(c => {
     const ch = S.chats.get(c);
     if (ch.kind === 'dm' && !(S.msgs.get(c) || []).length && c !== S.cur) return false;
-    if (q && !chatName(c).toLowerCase().includes(q)) return false; return true;
+    if (q && !chatName(c).toLowerCase().includes(q)) return false;
+    const hid = (S.prefs.hideChats || {})[c]; if (hid && !q && c !== S.cur && !((lastMsg(c)?.created_at || '') > hid)) return false;
+    return true;
   });
   ids.sort((a, b) => (lastMsg(b)?.created_at || S.chats.get(b).created_at || '0').localeCompare(lastMsg(a)?.created_at || S.chats.get(a).created_at || '0'));
   const pins = S.prefs.pinChats || []; ids.sort((a, b) => (pins.includes(b) ? 1 : 0) - (pins.includes(a) ? 1 : 0));
@@ -673,7 +683,7 @@ function renderList() {
   $$('.row[data-c]', L).forEach(r => { r.onclick = () => openChat(r.dataset.c); r.oncontextmenu = e => { e.preventDefault(); chatMenu(r.dataset.c, e); }; });
   $$('.row[data-u]', L).forEach(r => r.onclick = () => openChat(dmId(S.me.id, r.dataset.u)));
   $$('svg.s', L).forEach(s => { s.style.width = '15px'; s.style.height = '15px'; });
-  updateMissed(); appBadge();
+  updateMissed(); appBadge(); emit('list', L);
 }
 function renderPeople(L) {
   const q = S.filter;
@@ -728,6 +738,7 @@ async function openChat(c, focusId) {
   if (!S.full.has(c)) loadOlder(c, true).then(() => { if (focusId) jumpTo(focusId); });
   else if (focusId) jumpTo(focusId);
   markRead(c);
+  emit('open', c);
 }
 function closeChat() {
   hkSocial.stopWatch(); const wasCur = S.cur; S.cur = null; S.view = null; if (wasCur) trackMe({ typing: null }); $('#main')?.classList.remove('chatting');
@@ -755,6 +766,7 @@ function renderChatTop() {
   if ($('#cVoice')) { $('#cVoice').onclick = () => hkCalls.start(c, false); $('#cVideo').onclick = () => hkCalls.start(c, true); }
   $('#cSearch').onclick = toggleSearch;
   $('#cMenu').onclick = e => chatMenu(c, e.currentTarget);
+  emit('top', c, t);
 }
 function renderPinned() {
   const c = S.cur; const box = $('#pinBar'); if (!box) return; const pid = chatSet(c).pinned_message; const m = pid && S.byId.get(pid);
@@ -840,7 +852,9 @@ function refreshMsg(id) {
   const old = $(`.m[data-id="${id}"]`); if (!old) return;
   const m = S.byId.get(id); if (!m) { old.remove(); return; }
   const arr = visibleMsgs(m.chat); const prev = arr[arr.indexOf(m) - 1];
-  const n = msgEl(m, prev); n.style.animation = 'none'; if (old.classList.contains('found')) n.classList.add('found'); old.replaceWith(n);
+  const n = msgEl(m, prev); n.style.animation = 'none'; if (old.classList.contains('found')) n.classList.add('found');
+  if (m.deleted && !old.querySelector('.deleted')) emit('dust', old);
+  old.replaceWith(n);
   if (m.chat === S.cur && id === chatSet(m.chat).pinned_message) renderPinned();
 }
 function tick(m, small) {
@@ -876,6 +890,7 @@ function msgEl(m, prev) {
     ${!me && ch.kind !== 'dm' ? `<div data-av>${avHTML(p)}</div>` : ''}
     <div class="mcol"><div class="b ${bcls}">${showWho ? `<div class="who" style="color:${colorOf(m.sender)}" data-who>${esc(pname(m.sender))}</div>` : ''}${inner}${tr}${foreign ? `<span class="lnkbtn" data-tr>🌐 Türkçeye çevir</span>` : ''}${meta}<button class="more">${I('down')}</button></div>${reacts}</div></div>`);
   wireMsg(el, m);
+  emit('msgEl', el, m);
   return el;
 }
 function looksForeign(t) {
@@ -896,8 +911,8 @@ function bodyHTML(m, hlq) {
   }
   switch (m.kind) {
     case 'text': return `${m.meta?.story ? storyRef(m) : ''}<div class="txt ${onlyEmoji(m.body) ? 'big' : ''}">${fmtText(m.body, hlq)}</div>${m.meta?.preview?.title ? linkPrev(m.meta.preview) : ''}`;
-    case 'image': return `<img class="media" src="${u}" loading="lazy" data-lb alt="">${cap}`;
-    case 'video': return m.meta?.round ? hkSocial.roundHTML(m) : `<video class="media" src="${u}#t=0.1" preload="metadata" data-lb playsinline></video>${cap}`;
+    case 'image': if (window.hkMore?.hold(m)) return hkMore.holdHTML(m) + cap; return `<img class="media" src="${u}" loading="lazy" data-lb alt="">${cap}`;
+    case 'video': if (!m.meta?.round && window.hkMore?.hold(m)) return hkMore.holdHTML(m) + cap; return m.meta?.round ? hkSocial.roundHTML(m) : `<video class="media" src="${u}#t=0.1" preload="metadata" data-lb playsinline></video>${cap}`;
     case 'game': return hkSocial.gameHTML(m);
     case 'watch': return hkSocial.watchHTML(m);
     case 'audio': return voiceHTML(m);
@@ -985,12 +1000,14 @@ function wireMsg(el, m) {
   }
 }
 let curAudio = null;
+function vpos(id, t, d) { let o; try { o = JSON.parse(localStorage.getItem('hk-vpos') || '{}'); } catch (e) { o = {}; } if (t === undefined) return o[id] || 0; if (!t || t < 2 || (d && isFinite(d) && d - t < 1.5)) delete o[id]; else o[id] = +t.toFixed(1); const k = Object.keys(o); if (k.length > 60) delete o[k[0]]; localStorage.setItem('hk-vpos', JSON.stringify(o)); }
 function wireVoice(v, m) {
   const pl = v.querySelector('.pl'), wave = v.querySelector('.wave'), tm = v.querySelector('.tm'), spd = v.querySelector('.spd');
   const bars = [...wave.children]; let a = null;
   const rates = [1, 1.5, 2]; let ri = 0;
+  const r0 = vpos(m.id); if (r0) { tm.textContent = '▶ ' + fmtDur(r0); tm.title = 'Kaldığın yerden devam eder'; }
   const upd = () => { if (!a) return; const pr = a.currentTime / (a.duration && isFinite(a.duration) ? a.duration : (m.meta?.dur || 1)); bars.forEach((b, i) => b.classList.toggle('p', i / bars.length <= pr)); tm.textContent = fmtDur(a.currentTime); };
-  const ensure = () => { if (!a) { a = new Audio(m.file_url); a.preload = 'auto'; a.ontimeupdate = upd; a.onended = () => { pl.innerHTML = I('play'); bars.forEach(b => b.classList.remove('p')); tm.textContent = fmtDur(m.meta?.dur); playNextVoice(m); }; a.onpause = () => pl.innerHTML = I('play'); a.onplay = () => pl.innerHTML = I('pause'); } a.playbackRate = rates[ri]; return a; };
+  const ensure = () => { if (!a) { a = new Audio(m.file_url); a.preload = 'auto'; a.ontimeupdate = upd; a.onended = () => { vpos(m.id, 0); v.classList.remove('playing'); pl.innerHTML = I('play'); bars.forEach(b => b.classList.remove('p')); tm.textContent = fmtDur(m.meta?.dur); playNextVoice(m); }; a.onpause = () => { pl.innerHTML = I('play'); v.classList.remove('playing'); vpos(m.id, a.currentTime, a.duration); }; a.onplay = () => { pl.innerHTML = I('pause'); v.classList.add('playing'); }; const st = vpos(m.id); if (st) { const go = () => { if (a.currentTime < 0.2) a.currentTime = st; }; if (a.readyState >= 1) go(); else a.addEventListener('loadedmetadata', go, { once: true }); } } a.playbackRate = rates[ri]; return a; };
   pl.onclick = e => { e.stopPropagation(); ensure(); if (a.paused) { if (curAudio && curAudio !== a) curAudio.pause(); curAudio = a; a.play().catch(errT); } else a.pause(); };
   spd.onclick = e => { e.stopPropagation(); ri = (ri + 1) % 3; spd.textContent = rates[ri] + 'x'; if (a) a.playbackRate = rates[ri]; };
   wave.onclick = e => { e.stopPropagation(); ensure(); const r = wave.getBoundingClientRect(); const f = (e.clientX - r.left) / r.width; const go = () => { a.currentTime = f * (isFinite(a.duration) ? a.duration : m.meta?.dur || 0); upd(); }; if (a.readyState >= 1) go(); else a.onloadedmetadata = go; };
@@ -1019,6 +1036,7 @@ function msgMenu(m, ev) {
   items.push(['trash', 'Benden sil', () => deleteMine(m), 'red']);
   if (me && !m.deleted) items.push(['trash', 'Herkesten sil', () => deleteAll(m), 'red']);
   else if (!m.deleted && isChatAdmin(m.chat) && !isDM(m.chat)) items.push(['trash', 'Herkesten sil (yönetici)', () => deleteAll(m, true), 'red']);
+  emit('msgMenu', items, m);
   const el = h(`<div id="ctx">${!m.deleted ? `<div class="rx">${['❤️', '😂', '👍', '😮', '😢', '🙏', '🔥'].map(e => `<button>${e}</button>`).join('')}<button data-more>＋</button></div>` : ''}${items.map(([ic, t, , red], i) => `<button class="it ${red || ''}" data-i="${i}">${I(ic)}${t}</button>`).join('')}</div>`);
   $$('.rx button:not([data-more])', el).forEach(b => b.onclick = () => { closeCtx(); react(m, b.textContent); });
   el.querySelector('[data-more]')?.addEventListener('click', () => { closeCtx(); emojiOnly(e => react(m, e)); });
@@ -1046,7 +1064,7 @@ function menuAt(anchor, items) {
 async function react(m, e) {
   const cur = S.reacts.get(m.id)?.get(S.me.id);
   if (cur === e) { setReact({ message_id: m.id, user_id: S.me.id }, true); refreshMsg(m.id); const { error } = await sb.from('reactions').delete().match({ message_id: m.id, user_id: S.me.id }); if (error) errT(error); }
-  else { setReact({ message_id: m.id, user_id: S.me.id, emoji: e }); refreshMsg(m.id); vib(15); const { error } = await sb.from('reactions').upsert({ message_id: m.id, user_id: S.me.id, emoji: e }); if (error) errT(error); }
+  else { setReact({ message_id: m.id, user_id: S.me.id, emoji: e }); refreshMsg(m.id); vib(15); emit('react', m, e); const { error } = await sb.from('reactions').upsert({ message_id: m.id, user_id: S.me.id, emoji: e }); if (error) errT(error); }
 }
 function reactInfo(m) {
   const rs = S.reacts.get(m.id) || new Map();
@@ -1323,6 +1341,7 @@ async function sendText(t) {
   if (!t) return;
   const row = { kind: 'text', body: t };
   const url = (t.match(URL_RE) || [])[0];
+  emit('sent', row);
   const m = await sendMsg(row);
   if (m && url) {
     try { const { data } = await sb.functions.invoke('preview', { body: { url } }); if (data?.title) { /* önizleme yalnızca yerelde + düzenleme olmadan meta yazılamaz; yerel göster */ const mm = S.byId.get(m.id); mm.meta = { ...(mm.meta || {}), preview: data }; refreshMsg(m.id); cachePreview(m.id, data); } } catch (e) { }
@@ -1409,6 +1428,7 @@ function toggleAttach() {
     ['video', 'Görüntülü not', '#7c3aed', () => hkSocial.roundNote()],
     ['spark', 'Oyunlar', '#f59e0b', () => hkSocial.gamesSheet()],
     ['play', 'Birlikte izle', '#ef4444', () => hkSocial.watchCreate()],
+    ['music', 'Birlikte dinle', '#db2777', () => hkSocial.watchCreate(true)],
     ['once', 'Tek görüntülük', '#e11d48', () => pickFile('image/*,video/*').then(f => f.length && handleFiles(f, { once: true }))],
     ['sticker', 'Çıkartma yap', '#4f46e5', () => pickFile('image/*').then(f => f.length && hkExtras.makeSticker(f[0]))],
     ['vol', 'Sesli oku', '#118ab2', () => { const t = $('#ta')?.value.trim(); if (t) speak(t); else toast('Önce bir şey yaz, sonra sesli okutabilirsin'); }]
@@ -1494,7 +1514,7 @@ function onPTT(p) {
 
 /* ---------- ana menü ---------- */
 function mainMenu(anchor) {
-  menuAt(anchor, [
+  const items = [
     ['home', 'Ana sayfa', () => openHome()],
     ['reels', 'Reels', () => hkReels.open()],
     ['user', 'Profilim', () => myProfile()],
@@ -1510,11 +1530,12 @@ function mainMenu(anchor) {
     ['phone', 'Telefona kur (ana ekrana ekle)', () => installSheet()],
     S.me.is_admin && ['shield', 'Yönetici paneli', () => adminPanel()],
     ['logout', 'Çıkış yap', async () => { if (await ask('Çıkış yap', 'Bu cihazdan çıkış yapılsın mı?', 'Çıkış', true)) { await sb.auth.signOut(); location.reload(); } }, 'red']
-  ]);
+  ];
+  emit('mainMenu', items); menuAt(anchor, items);
 }
 function chatMenu(c, anchor) {
   const ch = S.chats.get(c); const muted = isMuted(c);
-  menuAt(anchor, [
+  const items = [
     ['info', ch.kind === 'dm' ? 'Kişi bilgisi' : 'Grup bilgisi', () => ch.kind === 'dm' ? profileSheet(ch.other) : groupInfo(c)],
     ['image', 'Medya, belgeler, linkler', () => gallery(c)],
     ['search', 'Sohbette ara', () => { if (S.cur !== c) openChat(c); setTimeout(toggleSearch, 50); }],
@@ -1526,7 +1547,8 @@ function chatMenu(c, anchor) {
     ch.kind !== 'dm' && ['chart', 'Grup istatistikleri', () => hkExtras.groupStats(c)],
     ['dl', 'Sohbeti yedekle', () => backup(c)],
     ch.kind === 'dm' && ch.other !== S.me.id && ['block', S.blocks.has(ch.other) ? 'Engeli kaldır' : 'Engelle', () => toggleBlock(ch.other), 'red']
-  ]);
+  ];
+  emit('chatMenu', items, c); menuAt(anchor, items);
 }
 function muteSheet(c) {
   const ov = sheet('Sessize al', `<button class="opt" data-h="8">${I('belloff')}<span class="grow">8 saat</span></button><button class="opt" data-h="168">${I('belloff')}<span class="grow">1 hafta</span></button><button class="opt" data-h="87600">${I('belloff')}<span class="grow">Her zaman</span></button><div style="font-size:12px;color:var(--ink3)">Sessizdeyken sadece @etiketlendiğinde bildirim gelir.</div>`);
@@ -1641,6 +1663,7 @@ function groupInfo(c) {
     <div class="sec">Üyeler</div>${ms.map(u => S.prof.get(u)).filter(Boolean).sort((a, b) => (ch.admins.has(b.id) - ch.admins.has(a.id)) || a.name.localeCompare(b.name, 'tr')).map(p => `<div class="row" data-u="${p.id}">${avHTML(p, '', S.online.has(p.id))}<div class="mid"><div class="nm">${esc(p.name)}${p.id === S.me.id ? ' (Sen)' : ''}</div><div class="pv">${esc(p.about || lastSeenTxt(p.id))}</div></div>${ch.admins.has(p.id) ? '<span class="tag">Grup yöneticisi</span>' : ''}</div>`).join('')}
     ${c !== 'genel' ? `<button class="opt red" data-a="leave">${I('logout')}<span class="grow">Gruptan çık</span></button>${adm ? `<button class="opt red" data-a="del">${I('trash')}<span class="grow">Grubu sil</span></button>` : ''}` : ''}`, { wide: false });
   const b = ov.body;
+  emit('groupInfo', b, c, ov);
   b.querySelector('[data-a=v]')?.addEventListener('click', () => { ov.close(); hkCalls.start(c, false); });
   b.querySelector('[data-a=vv]')?.addEventListener('click', () => { ov.close(); hkCalls.start(c, true); });
   b.querySelector('[data-a=st]').onclick = () => { ov.close(); hkExtras.groupStats(c); };
@@ -1706,7 +1729,7 @@ function forwardSheet(msgs) {
 
 /* ---------- tema ---------- */
 function themeSheet() {
-  const acc = [['', 'Lacivert', 'linear-gradient(135deg,#1e3a8a,#3b9dff)'], ['emerald', 'Zümrüt', 'linear-gradient(135deg,#064e3b,#10b981)'], ['graphite', 'Füme', 'linear-gradient(135deg,#1f2937,#6b7280)']];
+  const acc = [['', 'Lacivert', 'linear-gradient(135deg,#1e3a8a,#3b9dff)'], ['emerald', 'Zümrüt', 'linear-gradient(135deg,#064e3b,#10b981)'], ['graphite', 'Füme', 'linear-gradient(135deg,#1f2937,#6b7280)'], ['neon', 'Neon', 'linear-gradient(135deg,#ff2bd6,#00e5ff)'], ...(S.me?.is_admin || S.prefs.accent === 'gold' ? [['gold', 'Altın (yönetici)', 'linear-gradient(135deg,#7a5a17,#f5d27a,#c0c0c0)']] : [])];
   const ov = sheet('Tema ve arka plan', `<div class="sec">Görünüm</div><div class="seg"><button data-th="dark" class="${S.prefs.theme !== 'light' ? 'on' : ''}">🌙 Koyu</button><button data-th="light" class="${S.prefs.theme === 'light' ? 'on' : ''}">☀️ Açık</button></div>
     <div class="sec">Renk</div><div class="seg">${acc.map(([v, n, g]) => `<button data-ac="${v}" class="${(S.prefs.accent || '') === v ? 'on' : ''}"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${g};vertical-align:middle"></span> ${n}</button>`).join('')}</div>
     <div class="sec">Sohbet arka planı</div><div class="grid">${Object.keys(WALLS).map(k => `<div class="gi" data-w="${k}" style="background:${k === 'none' ? 'var(--bg)' : WALLS[k]},var(--bg);display:flex;align-items:flex-end;padding:6px;font-size:12px;outline:${(S.prefs.wall || 'aurora') === k && !S.prefs.wallImg ? '2px solid var(--acc)' : 'none'}">${{ none: 'Düz', aurora: 'Aurora', dots: 'Noktalar', sunset: 'Gün batımı', ocean: 'Okyanus', forest: 'Orman', grid: 'Kareli' }[k]}</div>`).join('')}<div class="gi" data-wi style="display:flex;align-items:center;justify-content:center;border:2px dashed var(--line);font-size:12px;text-align:center">📷<br>Kendi fotoğrafım</div></div>
@@ -1720,6 +1743,7 @@ function themeSheet() {
   $$('[data-w]', b).forEach(x => x.onclick = () => { S.prefs.wall = x.dataset.w; delete S.prefs.wallImg; savePrefs(); $$('[data-w]', b).forEach(y => y.style.outline = y === x ? '2px solid var(--acc)' : 'none'); });
   b.querySelector('[data-wi]').onclick = async () => { const f = await pickFile('image/*'); if (!f.length) return; try { const { url } = await upload(f[0]); S.prefs.wallImg = url; savePrefs(); toast('Arka plan ayarlandı'); } catch (e) { errT(e); } };
   $$('[data-p]', b).forEach(x => x.onchange = () => { S.prefs[x.dataset.p] = x.checked; savePrefs(); });
+  emit('themeSheet', b, ov);
 }
 
 /* ---------- bildirim / SW / kurulum ---------- */
@@ -1831,6 +1855,7 @@ async function adminPanel() {
   body.querySelector('[data-pw]').onclick = () => { ov.close(); changePw(); };
   hkSocial.approvals(body.querySelector('#admAppr'));
   body.querySelector('#admKeys').onclick = () => keysPanel();
+  emit('admin', body, ov);
   sb.from('app_config').select('value').eq('key', 'require_approval').maybeSingle().then(({ data }) => { const c = body.querySelector('#admReq'); c.checked = data ? data.value !== false : true; c.onchange = async () => { const { error } = await sb.rpc('set_config_value', { p_key: 'require_approval', p_value: c.checked }); if (error) return errT(error); toast(c.checked ? 'Yeni kayıtlar onay bekleyecek' : 'Yeni kayıtlar doğrudan girebilecek'); }; });
   const { data: all } = await sb.from('profiles').select('*').order('name');
   (all || []).forEach(p => S.prof.set(p.id, p));
@@ -1968,10 +1993,10 @@ sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT' && booted) location.
 setInterval(() => { // kaybolan mesajları ekrandan da kaldır
   const now = new Date().toISOString(); for (const m of [...S.byId.values()]) if (m.expires_at && m.expires_at < now) removeMsg(m.id);
 }, 30000);
-window.HK = { keysPanel, rmMedia, S, sb, $, $$, h, esc, I, D, W, appEl, sheet, overlay, ask, prompt2, toast, errT, avHTML, pname, chatName, chatAvatar, members, sendMsg, sendFile, upload, handleFiles, fmtDur, fmtT, fmtFull, fmtSize, vib, beep, trackMe, isDM, dmId, openChat, renderList, renderCallBanner, menuAt, canPost, previewOf, pickFile, notify, visibleMsgs, mentionsMe, isMuted, togglePicker, renderStories, renderMsgs, refreshMsg, loadOlder, pip, floatState, colorOf, initials, lastSeenTxt, actx, speak, chatSet, isChatAdmin, pttSend, unreadOf, lastMsg, logoSVG, goBack, isMobile, groupCreate, lightbox, gallery, toggleBlock, adminUser, fmtText, upload: (f, n, p) => upload(f, n, p), closeChat };
+window.HK = { on, emit, resync, openHome, themeSheet, msgMenu, chatMenu, groupInfo, adminPanel, profileSheet, savePrefs, applyTheme, closeCtx, placeCtx, react, setReply, markRead, renderChatTop, renderComposer, deleteMine, togglePrefList, setMute, muteSheet, cancelEdit, removeMsg, keysPanel, rmMedia, S, sb, $, $$, h, esc, I, D, W, appEl, sheet, overlay, ask, prompt2, toast, errT, avHTML, pname, chatName, chatAvatar, members, sendMsg, sendFile, upload, handleFiles, fmtDur, fmtT, fmtFull, fmtSize, vib, beep, trackMe, isDM, dmId, openChat, renderList, renderCallBanner, menuAt, canPost, previewOf, pickFile, notify, visibleMsgs, mentionsMe, isMuted, togglePicker, renderStories, renderMsgs, refreshMsg, loadOlder, pip, floatState, colorOf, initials, lastSeenTxt, actx, speak, chatSet, isChatAdmin, pttSend, unreadOf, lastMsg, logoSVG, goBack, isMobile, groupCreate, lightbox, gallery, toggleBlock, adminUser, fmtText, upload: (f, n, p) => upload(f, n, p), closeChat };
 window.addEventListener('DOMContentLoaded', start);
 (function earlyTheme() { // açılış ekranı temaya uygun gelsin
-  try { const p = JSON.parse(localStorage.getItem('hk-prefs') || '{}'); if (p.accent === 'emerald' || p.accent === 'graphite') document.body.classList.add('th-' + p.accent); if (p.theme === 'light') document.body.classList.add('light'); } catch (e) { }
+  try { const p = JSON.parse(localStorage.getItem('hk-prefs') || '{}'); if (['emerald', 'graphite', 'neon', 'gold'].includes(p.accent)) document.body.classList.add('th-' + p.accent); if (p.anim) document.body.classList.add('anim-' + p.anim); if (p.theme === 'light') document.body.classList.add('light'); } catch (e) { }
   const sp = document.getElementById('splash'); if (sp) sp.innerHTML = logoSVG() + '<div class="wordmark">HK CHAT</div>';
   const hn = document.querySelector('#hostNote img'); if (hn) hn.outerHTML = logoSVG('width:84px;height:84px');
 })();

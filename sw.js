@@ -1,6 +1,6 @@
 /* HK CHAT service worker: bildirimler + hızlı açılış */
-const CACHE = 'hk-v14';
-const SHELL = ['./', 'index.html', 'style.css?v=14', 'app.js?v=14', 'calls.js?v=14', 'extras.js?v=14', 'social.js?v=14', 'media.js?v=14', 'reels.js?v=14', 'supabase.js', 'logo.svg', 'maskable.svg', 'icon-192.png', 'badge-72.png'];
+const CACHE = 'hk-v15';
+const SHELL = ['./', 'index.html', 'style.css?v=15', 'app.js?v=15', 'calls.js?v=15', 'extras.js?v=15', 'social.js?v=15', 'media.js?v=15', 'reels.js?v=15', 'more.js?v=15', 'fx.js?v=15', 'supabase.js', 'logo.svg', 'maskable.svg', 'icon-192.png', 'badge-72.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 /* Parçalı büyük dosyalar: ./big/<yol>?n=&s=&ps=&t= → depodaki <yol>.000, .001… parçalarını birleştirip tek dosya gibi sunar (Range / ileri sarma dahil) */

@@ -27,7 +27,7 @@ const hkCalls = (() => {
 
   /* ---------- medya ---------- */
   async function getMedia(video) {
-    const a = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    const a = { echoCancellation: true, noiseSuppression: H.S.prefs.noise !== false, autoGainControl: true };
     const v = { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' };
     const tries = video ? [{ audio: a, video: v }, { audio: a }, { video: v }] : [{ audio: a }];
     for (const c of tries) { try { return await navigator.mediaDevices.getUserMedia(c); } catch (e) { console.warn('gUM', c, e.name); if (e.name === 'NotAllowedError') { H.toast('Mikrofon/kamera izni verilmedi. Tarayıcı adres çubuğundaki kilit simgesinden izin ver.', 5000); break; } } }
@@ -358,7 +358,7 @@ const hkCalls = (() => {
   }
   function showIncoming(c) {
     stopIncoming(); incoming = c;
-    const el = h(`<div id="incoming">${c.group ? H.chatAvatar(c.chat) : H.avHTML(S.prof.get(c.from))}<div class="t"><b>${esc(c.group ? H.chatName(c.chat) : H.pname(c.from))}</b><span>${c.group ? `${esc(H.pname(c.from))} grup ${c.video ? 'görüntülü' : 'sesli'} araması başlattı` : `Gelen ${c.video ? 'görüntülü' : 'sesli'} arama…`}</span></div>
+    const el = h(`<div id="incoming" class="${c.group ? '' : 'full'}"><div class="inav"><i></i><i></i><i></i>${c.group ? H.chatAvatar(c.chat) : H.avHTML(S.prof.get(c.from))}</div><div class="t"><b>${esc(c.group ? H.chatName(c.chat) : H.pname(c.from))}</b><span>${c.group ? `${esc(H.pname(c.from))} grup ${c.video ? 'görüntülü' : 'sesli'} araması başlattı` : `Gelen ${c.video ? 'görüntülü' : 'sesli'} arama…`}</span></div>
       ${c.group ? `<button class="btn sm" data-ok style="background:var(--ok)">Katıl</button><button class="ib" data-no style="color:var(--ink2)">${I('x')}</button>` : `<button class="ib" data-no style="background:var(--bad)">${I('phoneoff')}</button><button class="ib" data-ok style="background:var(--ok)">${I(c.video ? 'video' : 'phone')}</button>`}</div>`);
     H.appEl.appendChild(el);
     el.querySelector('[data-ok]').onclick = () => { const x = incoming; stopIncoming(); dismissed.add(x.id); join(x.chat, x.id, x.video); };
@@ -381,5 +381,6 @@ const hkCalls = (() => {
   // uygulamaya geri dönünce (iPhone arka planda kamerayı kapatır) ve ekrana her dokunuşta medyayı yeniden başlat
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C) setTimeout(watchMedia, 300); });
   document.addEventListener('pointerdown', e => { if (C && e.target.closest?.('#call')) $$('#call video, #call audio').forEach(m => { if (m.srcObject && m.paused) m.play().catch(() => { }); }); }, true);
-  return { init, start, join, leave, activeChat, onPresence, answerFromPush() { } };
+  function setNoise(on) { try { const t = C?.local?.getAudioTracks?.()[0] || C?.stream?.getAudioTracks?.()[0]; t?.applyConstraints({ echoCancellation: true, autoGainControl: true, noiseSuppression: on }); } catch (e) { } }
+  return { init, start, join, leave, activeChat, onPresence, setNoise, answerFromPush() { } };
 })();

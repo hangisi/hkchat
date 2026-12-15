@@ -41,6 +41,7 @@ const hkExtras = (() => {
   }
   async function sendVoice(r, extraMeta = {}) {
     if (!r || r.dur < .7) { if (r) H.toast('Kayıt çok kısa'); return null; }
+    if (window.hkMore?.voiceFx && !extraMeta.ptt) { try { r = await hkMore.voiceFx(r); } catch (e) { console.error(e); } }
     const f = new File([r.blob], `ses-${Date.now()}.${r.ext}`, { type: r.blob.type });
     const meta = { dur: Math.round(r.dur), wave: r.wave, ...(r.transcript ? { transcript: r.transcript } : {}), ...extraMeta };
     return H.sendFile(f, { kind: 'audio', meta });
@@ -51,7 +52,7 @@ const hkExtras = (() => {
     const finish = async (cancel) => { if (!R) return; const r = R; cleanup(); const res = await r.stop(cancel); if (!cancel) sendVoice(res); };
     const showBar = () => {
       bar = h(`<div id="recBar"><button class="ib" data-x title="İptal">${I('trash')}</button><span class="dotr"></span><span data-t>0:00</span><canvas></canvas><span style="font-size:12px;color:var(--ink3)" data-hint>${isTouch() ? '◀ iptal için kaydır' : ''}</span><button class="ib" data-s style="background:var(--accg);color:#fff" title="Gönder">${I('send')}</button></div>`);
-      $('#composer').appendChild(bar);
+      $('#composer').appendChild(bar); window.hkMore?.recChips?.(bar);
       const cv = bar.querySelector('canvas'); const ctx = cv.getContext('2d');
       bar.querySelector('[data-x]').onclick = () => finish(true);
       bar.querySelector('[data-s]').onclick = () => finish(false);
@@ -417,8 +418,9 @@ const hkExtras = (() => {
       el.classList.add('out'); frame.style.transition = 'transform .32s cubic-bezier(.3,.7,.3,1), opacity .32s'; frame.style.transform = `translateY(${Math.max(innerHeight * .9, 400)}px) scale(.7)`; frame.style.opacity = '0';
       setTimeout(() => { el.remove(); H.renderStories(); }, 330);
     };
-    const next = () => { const list = by[users[ui]]; if (si < list.length - 1) si++; else if (ui < users.length - 1) { ui++; si = 0; } else return close(); show(); };
-    const prev = () => { if (si > 0) si--; else if (ui > 0) { ui--; si = 0; } else prog = 0; show(); };
+    const cube = d => { if (D().body.classList.contains('anim-off')) return; frame.classList.remove('cubeN', 'cubeP'); void frame.offsetWidth; frame.classList.add(d > 0 ? 'cubeN' : 'cubeP'); setTimeout(() => frame.classList.remove('cubeN', 'cubeP'), 650); };
+    const next = () => { const list = by[users[ui]]; if (si < list.length - 1) si++; else if (ui < users.length - 1) { ui++; si = 0; cube(1); } else return close(); show(); };
+    const prev = () => { if (si > 0) si--; else if (ui > 0) { ui--; si = 0; cube(-1); } else prog = 0; show(); };
 
     /* ---- görenler paneli ---- */
     let views = [], vOpen = false;

@@ -202,6 +202,77 @@ const onlyEmoji = t => t && t.length <= 12 && /^(\p{Extended_Pictographic}|\p{Em
 /* ---------- tema renkli logo ---------- */
 let lgN = 0;
 function logoSVG(style = '') { const n = 'hk' + (++lgN); return `<svg class="hklogo" style="${style}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="b${n}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--lg-b1)"/><stop offset="1" style="stop-color:var(--lg-b2)"/></linearGradient><radialGradient id="g${n}" cx=".3" cy=".15" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient><path id="r${n}" fill-rule="evenodd" d="M44 318 C20 270 150 222 300 214 C420 208 486 236 470 270 C462 250 410 236 320 238 C190 244 70 282 74 330 C76 352 120 366 190 368 L246 368 L290 442 L300 366 C380 356 446 330 470 290 C460 340 360 378 248 384 C140 390 60 360 44 318 Z"/><clipPath id="f${n}"><rect x="0" y="300" width="512" height="212"/></clipPath><clipPath id="c${n}"><path d="M0 0 H512 V352 C400 362 300 362 200 356 C120 352 70 342 0 330 Z"/></clipPath></defs><rect width="512" height="512" rx="116" fill="url(#b${n})"/><rect width="512" height="512" rx="116" fill="url(#g${n})"/><rect x="3" y="3" width="506" height="506" rx="113" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="6"/><g transform="translate(46 44) scale(.82)"><g style="fill:var(--lg-ring)"><use href="#r${n}"/></g><g clip-path="url(#c${n})"><g style="fill:var(--lg-p1);stroke:var(--lg-gap)" stroke-width="10"><circle cx="158" cy="118" r="44"/><path d="M86 380 V224 C86 192 110 170 142 170 H174 C206 170 230 192 230 224 V380 Z"/><circle cx="354" cy="118" r="44"/><path d="M282 380 V224 C282 192 306 170 338 170 H370 C402 170 426 192 426 224 V380 Z"/></g><g style="fill:var(--lg-p2);stroke:var(--lg-gap)" stroke-width="12"><circle cx="256" cy="152" r="48"/><path d="M176 400 V262 C176 228 202 206 236 206 H276 C310 206 336 228 336 262 V400 Z"/></g></g><g style="fill:var(--lg-ring)" clip-path="url(#f${n})"><use href="#r${n}"/></g></g></svg>`; }
+/* ---------- taslak, rozet, geri tuşu, kaydırarak geri, çevrimdışı ---------- */
+function isMobile() { return W().innerWidth <= 760; }
+function saveDraft(c, v) { try { if (v && v.trim()) localStorage.setItem('hk-draft-' + c, v); else localStorage.removeItem('hk-draft-' + c); } catch (e) { } }
+function draftOf(c) { const v = S['draft' + c] ?? localStorage.getItem('hk-draft-' + c); return v && v.trim() ? v.trim() : ''; }
+function appBadge() {
+  try {
+    let n = 0; for (const c of S.chats.keys()) if (!isMuted(c)) n += unreadOf(c) || 0;
+    if ('setAppBadge' in navigator) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => { });
+    document.title = (n ? `(${n}) ` : '') + 'HK CHAT';
+  } catch (e) { }
+}
+function closeTop() {
+  if ($('#ctx')) { closeCtx(); return true; }
+  const lb = [...$$('.lb')].pop(); if (lb) { (lb.querySelector('.x') || lb).click(); return true; }
+  const ov = [...$$('.ov')].pop(); if (ov && ov.close) { ov.close(); return true; }
+  if ($('#picker')) { $('#picker').remove(); return true; }
+  return false;
+}
+function goBack() { if (history.state?.chat) history.back(); else closeChat(); }
+window.addEventListener('popstate', () => {
+  if (closeTop()) { if (S.cur && isMobile()) history.pushState({ chat: S.cur }, ''); return; }
+  if (S.cur) closeChat();
+});
+let swipeReady = false;
+function setupSwipeBack() {
+  if (swipeReady) return; swipeReady = true;
+  let sx = 0, sy = 0, dx = 0, on = false, locked = false, el = null;
+  const doc = document;
+  doc.addEventListener('touchstart', e => {
+    on = false;
+    if (!isMobile() || e.touches.length !== 1) return;
+    const t = e.touches[0]; if (t.clientX > 30) return;
+    if (doc.querySelector('.cam, .ed, .sv, #call:not(.mini)')) return;
+    const ov = [...doc.querySelectorAll('.ov')].pop();
+    el = ov ? ov.querySelector('.sheet') : (S.cur && $('#main')?.classList.contains('chatting') ? $('#pane') : null);
+    if (!el) return;
+    sx = t.clientX; sy = t.clientY; dx = 0; on = true; locked = false;
+  }, { passive: true });
+  doc.addEventListener('touchmove', e => {
+    if (!on) return; const t = e.touches[0]; dx = t.clientX - sx; const dy = t.clientY - sy;
+    if (!locked) {
+      if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { on = false; return; }
+      if (dx < 10) return;
+      locked = true; el.classList.add('swiping'); if (el.id === 'pane') $('#main').classList.add('swipe-peek');
+    }
+    el.style.transform = `translateX(${Math.max(0, dx)}px)`;
+  }, { passive: true });
+  const end = () => {
+    if (!on) return; on = false; if (!locked) return;
+    const p = el; p.classList.remove('swiping');
+    const done = () => { p.style.transform = ''; $('#main')?.classList.remove('swipe-peek'); };
+    if (dx > Math.min(110, W().innerWidth * .3)) {
+      p.classList.add('swipe-out'); vib(8);
+      setTimeout(() => { p.classList.remove('swipe-out'); done(); if (p.id === 'pane') goBack(); else closeTop(); }, 200);
+    } else { p.classList.add('swipe-back'); setTimeout(() => { p.classList.remove('swipe-back'); done(); }, 230); }
+  };
+  doc.addEventListener('touchend', end, { passive: true });
+  doc.addEventListener('touchcancel', end, { passive: true });
+}
+let offReady = false;
+function setupOffline() {
+  if (offReady) return; offReady = true;
+  const upd = () => {
+    document.getElementById('offbar')?.remove();
+    if (!navigator.onLine) document.body.appendChild(h(`<div id="offbar">📡 Bağlantı yok — yeniden bağlanılıyor…</div>`));
+    else toast('Bağlantı geri geldi ✓');
+  };
+  window.addEventListener('offline', upd); window.addEventListener('online', upd);
+  if (!navigator.onLine) upd();
+}
+
 /* ---------- AUTH ---------- */
 function showAuth(mode = 'login', msg = '') {
   $('#splash')?.remove();
@@ -291,10 +362,11 @@ async function boot() {
     registerSW();
     setInterval(() => { if (D().visibilityState === 'visible') sb.from('profiles').update({ last_seen: new Date().toISOString() }).eq('id', S.me.id).then(() => { }); }, 60000);
     sb.from('profiles').update({ last_seen: new Date().toISOString() }).eq('id', S.me.id).then(() => { });
+    setupSwipeBack(); setupOffline();
     const q = new URLSearchParams(location.search); const c = q.get('chat');
+    history.replaceState(null, '', location.pathname);
     if (c && S.chats.has(c)) openChat(c); else if (W().innerWidth > 760) openChat('genel');
     if (q.get('float') === '1') setTimeout(() => toast('Yüzen pencere için sağ üstteki ▣ düğmesine bas'), 1500);
-    history.replaceState(null, '', location.pathname);
   } catch (e) { console.error(e); booted = false; showAuth('login', 'Bağlantı hatası, tekrar dene.'); }
 }
 
@@ -563,6 +635,7 @@ function renderList() {
     const ch = S.chats.get(c); const lm = lastMsg(c); const un = unreadOf(c); const muted = isMuted(c);
     const ty = typingBy[c]; let pv;
     if (ty?.length) pv = `<div class="pv typing">${ch.kind === 'dm' ? 'yazıyor…' : esc(pname(ty[0])) + ' yazıyor…'}</div>`;
+    else if (c !== S.cur && draftOf(c)) pv = `<div class="pv"><span class="drf">Taslak:</span> ${esc(draftOf(c).slice(0, 60))}</div>`;
     else pv = `<div class="pv">${lm ? (lm.sender === S.me.id ? tick(lm, true) + ' ' : (ch.kind !== 'dm' ? esc(pname(lm.sender).split(' ')[0]) + ': ' : '')) + esc(previewOf(lm)) : esc(ch.description || (ch.kind === 'channel' ? 'Duyuru kanalı' : 'Henüz mesaj yok'))}</div>`;
     const active = [...S.online.values()].some(s => s.call && s.call.chat === c);
     return `<div class="row ${S.cur === c ? 'on' : ''}" data-c="${c}" style="animation-delay:${Math.min(i, 20) * 15}ms">${chatAvatar(c)}<div class="mid"><div class="nm">${esc(chatName(c))}${ch.kind === 'channel' ? '<span class="tag">Kanal</span>' : ''}${active ? '<span class="tag" style="background:var(--ok);color:#fff">📞 aramada</span>' : ''}</div>${pv}</div><div class="rt"><span>${lm ? fmtList(lm.created_at) : ''}</span><div style="display:flex;gap:4px;align-items:center">${muted ? I('belloff', 's') : ''}${un.n ? `<span class="badge ${un.men ? 'mention' : ''}">${un.men ? '@' : ''}${un.n}</span>` : ''}</div></div></div>`;
@@ -570,7 +643,7 @@ function renderList() {
   $$('.row[data-c]', L).forEach(r => { r.onclick = () => openChat(r.dataset.c); r.oncontextmenu = e => { e.preventDefault(); chatMenu(r.dataset.c, e); }; });
   $$('.row[data-u]', L).forEach(r => r.onclick = () => openChat(dmId(S.me.id, r.dataset.u)));
   $$('svg.s', L).forEach(s => { s.style.width = '15px'; s.style.height = '15px'; });
-  updateMissed();
+  updateMissed(); appBadge();
 }
 function renderPeople(L) {
   const q = S.filter;
@@ -606,6 +679,7 @@ async function openChat(c, focusId) {
   if (!S.chats.has(c)) return;
   if (S.cur && S.cur !== c) { S.reply = null; S.edit = null; trackMe({ typing: null }); }
   S.prevRead = S.prevRead || {}; if (S.prevRead[c] === undefined) S.prevRead[c] = S.reads.get(c)?.last_read || null;
+  if (isMobile() && !history.state?.chat) history.pushState({ chat: c }, '');
   S.cur = c; $('#main')?.classList.add('chatting');
   const pane = $('#pane');
   pane.innerHTML = `
@@ -634,7 +708,7 @@ function renderChatTop() {
   t.innerHTML = `<button class="ib" id="cBack">${I('back')}</button><div class="ttl" id="cInfo">${chatAvatar(c)}<div style="min-width:0"><div class="nm">${esc(chatName(c))}</div>${sub}</div></div>
     ${ch.kind !== 'channel' && !(ch.kind === 'dm' && ch.other === S.me.id) ? `<button class="ib" id="cVoice" title="Sesli arama">${I('phone')}</button><button class="ib" id="cVideo" title="Görüntülü arama">${I('video')}</button>` : ''}
     <button class="ib" id="cSearch" title="Sohbette ara">${I('search')}</button><button class="ib" id="cMenu">${I('dots')}</button>`;
-  $('#cBack').onclick = closeChat;
+  $('#cBack').onclick = goBack;
   $('#cInfo').onclick = () => ch.kind === 'dm' ? profileSheet(ch.other) : groupInfo(c);
   if ($('#cVoice')) { $('#cVoice').onclick = () => hkCalls.start(c, false); $('#cVideo').onclick = () => hkCalls.start(c, true); }
   $('#cSearch').onclick = toggleSearch;
@@ -666,15 +740,19 @@ function renderMsgs(keep) {
   let lastDay = '', prev = null;
   if (!S.full.has(S.cur) && arr.length) frag.appendChild(h(`<div class="sys" id="older">⏳ Eski mesajlar yükleniyor…</div>`));
   if (!arr.length) frag.appendChild(h(`<div class="sys">🔒 Bu sohbetin başlangıcı. ${S.chats.get(S.cur).kind === 'channel' ? 'Bu bir duyuru kanalı: sadece yöneticiler yazabilir.' : ''}</div>`));
+  const pr = S.prevRead?.[S.cur]; let ul = null, uln = 0;
+  if (pr) { const un = arr.filter(m => m.sender !== S.me.id && m.created_at > pr); if (un.length) { ul = un[0].id; uln = un.length; } }
   for (const m of arr) {
     const day = new Date(m.created_at).toDateString();
     if (day !== lastDay) { frag.appendChild(h(`<div class="day">${fmtDay(m.created_at)}</div>`)); lastDay = day; prev = null; }
+    if (m.id === ul) { frag.appendChild(h(`<div class="unreadline" id="unreadLine">${uln} okunmamış mesaj</div>`)); prev = null; }
     frag.appendChild(msgEl(m, prev)); prev = m;
   }
   box.innerHTML = ''; box.appendChild(frag);
   box.querySelectorAll('.m').forEach(e => e.style.animation = 'none');
   if (keep === 'older') box.scrollTop = box.scrollHeight - prevH + prevTop;
   else if (!keep || atBottom) box.scrollTop = box.scrollHeight;
+  const ulEl = !keep && box.querySelector('#unreadLine'); if (ulEl && ulEl.offsetTop < box.scrollHeight - box.clientHeight) box.scrollTop = Math.max(0, ulEl.offsetTop - 60);
   renderSmart();
 }
 function appendMsg(m) {
@@ -1065,9 +1143,9 @@ function renderComposer() {
     <button id="sendBtn" title="Gönder / basılı tut: sesli mesaj">${I('mic')}</button>
   </div>`;
   const ta = $('#ta');
-  const draft = S['draft' + c]; if (draft) ta.value = draft;
+  const draft = S['draft' + c] ?? (localStorage.getItem('hk-draft-' + c) || ''); if (draft) ta.value = draft;
   const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight) + 'px'; setSendIcon(); };
-  ta.oninput = () => { fit(); S['draft' + c] = ta.value; typing(); mentionPop(ta); };
+  ta.oninput = () => { fit(); S['draft' + c] = ta.value; saveDraft(c, ta.value); typing(); mentionPop(ta); };
   ta.onkeydown = e => {
     const mp = $('#mention');
     if (mp && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); mp.querySelector('.row')?.click(); return; }
@@ -1124,7 +1202,7 @@ async function submit() {
     m.body = t; m.edited_at = new Date().toISOString(); refreshMsg(m.id);
     const { error } = await sb.rpc('edit_message', { p_id: m.id, p_body: t }); if (error) errT(error); return;
   }
-  ta.value = ''; S['draft' + S.cur] = ''; ta.dispatchEvent(new Event('input'));
+  ta.value = ''; S['draft' + S.cur] = ''; saveDraft(S.cur, ''); ta.dispatchEvent(new Event('input'));
   await sendText(t);
 }
 function replyMeta() { const r = S.reply; if (!r) return {}; return { reply_to: r.id, metaR: { reply: { name: r.sender === S.me.id ? pname(S.me.id) : pname(r.sender), text: previewOf(r).slice(0, 140) } } }; }

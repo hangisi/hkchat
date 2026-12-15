@@ -408,7 +408,7 @@ window.hkMore = (() => {
   H.on('groupInfo', (b, c, ov) => {
     const st = H.chatSet(c); const adm = canRules(c);
     if (!st.rules && !adm) return;
-    const box = h(`<div class="rinfo"><div class="sec">${I('rules')} Grup kuralları</div>${st.rules ? `<div class="rtx">${H.fmtText(st.rules)}</div>` : '<div style="color:var(--ink3);font-size:13px">Henüz kural yok</div>'}${adm ? `<button class="btn sm ghost" data-er>${I('edit')} Kuralları ${st.rules ? 'düzenle' : 'ekle'}</button>` : ''}</div>`);
+    const box = h(`<div class="rulesbox"><div class="sec">${I('rules')} Grup kuralları</div>${st.rules ? `<div class="rtx">${H.fmtText(st.rules)}</div>` : '<div style="color:var(--ink3);font-size:13px">Henüz kural yok</div>'}${adm ? `<button class="btn sm ghost" data-er>${I('edit')} Kuralları ${st.rules ? 'düzenle' : 'ekle'}</button>` : ''}</div>`);
     const sec = [...b.querySelectorAll('.sec')].find(x => x.textContent.includes('Üyeler')); (sec || b.lastElementChild).before(box);
     box.querySelector('[data-er]')?.addEventListener('click', async () => {
       const r = await H.prompt2('Grup kuralları', [{ name: 'r', label: 'Kurallar (her satıra bir kural)', value: st.rules || '', area: true, max: 2000 }], 'Kaydet'); if (r === null || r === undefined) return;

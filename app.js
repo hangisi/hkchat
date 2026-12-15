@@ -1017,12 +1017,12 @@ function seenInfo(m) {
   const opened = S.opens.get(m.id);
   sheet('Mesaj bilgisi', `<div class="b" style="background:var(--panel2);align-self:flex-end;max-width:100%">${esc(previewOf(m))}</div>
     <div style="font-size:13px;color:var(--ink2)">Gönderildi: ${fmtFull(m.created_at)}${m.edited_at ? '<br>Düzenlendi: ' + fmtFull(m.edited_at) : ''}</div>
-    <div class="sec">✓✓ Gördü (${seen.length})</div>${seen.map(u => `<div class="row">${avHTML(S.prof.get(u), 's')}<div class="mid"><div class="nm">${esc(pname(u))}</div><div class="pv">${fmtFull(s.get(u))}${opened?.has(u) ? ' · açtı ' + fmtT(opened.get(u)) : ''}</div></div><span style="color:var(--blue)">✓✓</span></div>`).join('') || '<div class="pv" style="color:var(--ink3)">Henüz kimse görmedi</div>'}
-    ${not.length ? `<div class="sec">✓ Henüz görmedi (${not.length})</div>${not.map(u => `<div class="row">${avHTML(S.prof.get(u), 's')}<div class="mid"><div class="nm">${esc(pname(u))}</div><div class="pv">${esc(lastSeenTxt(u))}</div></div></div>`).join('')}` : ''}`);
+    <div class="sec">Gördü (${seen.length})</div>${seen.map(u => `<div class="row">${avHTML(S.prof.get(u), 's')}<div class="mid"><div class="nm">${esc(pname(u))}</div><div class="pv">${fmtFull(s.get(u))}${opened?.has(u) ? ' · açtı ' + fmtT(opened.get(u)) : ''}</div></div><span style="color:var(--blue)">✓✓</span></div>`).join('') || '<div class="pv" style="color:var(--ink3)">Henüz kimse görmedi</div>'}
+    ${not.length ? `<div class="sec">Henüz görmedi (${not.length})</div>${not.map(u => `<div class="row">${avHTML(S.prof.get(u), 's')}<div class="mid"><div class="nm">${esc(pname(u))}</div><div class="pv">${esc(lastSeenTxt(u))}</div></div></div>`).join('')}` : ''}`);
 }
 function votersInfo(m) {
   const v = S.votes.get(m.id) || new Map(); const opts = m.meta?.opts || [];
-  sheet('📊 ' + esc(m.body), opts.map((o, i) => { const us = [...v].filter(([, x]) => x === i).map(([u]) => u); return `<div class="sec">${esc(o)} (${us.length})</div>${us.map(u => `<div class="row">${avHTML(S.prof.get(u), 's')}<div class="mid"><div class="nm">${esc(pname(u))}</div></div></div>`).join('')}`; }).join(''));
+  sheet('' + esc(m.body), opts.map((o, i) => { const us = [...v].filter(([, x]) => x === i).map(([u]) => u); return `<div class="sec">${esc(o)} (${us.length})</div>${us.map(u => `<div class="row">${avHTML(S.prof.get(u), 's')}<div class="mid"><div class="nm">${esc(pname(u))}</div></div></div>`).join('')}`; }).join(''));
 }
 async function vote(m, i) {
   const cur = S.votes.get(m.id)?.get(S.me.id);
@@ -1641,7 +1641,7 @@ function forwardSheet(msgs) {
 /* ---------- tema ---------- */
 function themeSheet() {
   const acc = [['', 'Lacivert', 'linear-gradient(135deg,#1e3a8a,#3b9dff)'], ['emerald', 'Zümrüt', 'linear-gradient(135deg,#064e3b,#10b981)'], ['graphite', 'Füme', 'linear-gradient(135deg,#1f2937,#6b7280)']];
-  const ov = sheet('🎨 Tema ve arka plan', `<div class="sec">Görünüm</div><div class="seg"><button data-th="dark" class="${S.prefs.theme !== 'light' ? 'on' : ''}">🌙 Koyu</button><button data-th="light" class="${S.prefs.theme === 'light' ? 'on' : ''}">☀️ Açık</button></div>
+  const ov = sheet('Tema ve arka plan', `<div class="sec">Görünüm</div><div class="seg"><button data-th="dark" class="${S.prefs.theme !== 'light' ? 'on' : ''}">🌙 Koyu</button><button data-th="light" class="${S.prefs.theme === 'light' ? 'on' : ''}">☀️ Açık</button></div>
     <div class="sec">Renk</div><div class="seg">${acc.map(([v, n, g]) => `<button data-ac="${v}" class="${(S.prefs.accent || '') === v ? 'on' : ''}"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${g};vertical-align:middle"></span> ${n}</button>`).join('')}</div>
     <div class="sec">Sohbet arka planı</div><div class="grid">${Object.keys(WALLS).map(k => `<div class="gi" data-w="${k}" style="background:${k === 'none' ? 'var(--bg)' : WALLS[k]},var(--bg);display:flex;align-items:flex-end;padding:6px;font-size:12px;outline:${(S.prefs.wall || 'aurora') === k && !S.prefs.wallImg ? '2px solid var(--acc)' : 'none'}">${{ none: 'Düz', aurora: 'Aurora', dots: 'Noktalar', sunset: 'Gün batımı', ocean: 'Okyanus', forest: 'Orman', grid: 'Kareli' }[k]}</div>`).join('')}<div class="gi" data-wi style="display:flex;align-items:center;justify-content:center;border:2px dashed var(--line);font-size:12px;text-align:center">📷<br>Kendi fotoğrafım</div></div>
     <div class="sec">Diğer</div>
@@ -1679,7 +1679,7 @@ async function subscribePush(reg) {
 function notifSheet(first) {
   const st = 'Notification' in window ? Notification.permission : 'yok';
   const ios = /iphone|ipad/i.test(navigator.userAgent); const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  const ov = sheet('🔔 Bildirimler', `<div style="color:var(--ink2)">${first ? 'Uygulama kapalıyken bile mesaj ve arama bildirimi almak için bildirimleri aç.' : ''}</div>
+  const ov = sheet('Bildirimler', `<div style="color:var(--ink2)">${first ? 'Uygulama kapalıyken bile mesaj ve arama bildirimi almak için bildirimleri aç.' : ''}</div>
     <div>Durum: <b>${st === 'granted' ? '✅ Açık' : st === 'denied' ? '⛔ Tarayıcıda engellendi (site ayarlarından izin ver)' : st === 'yok' ? 'Bu tarayıcı desteklemiyor' : 'Kapalı'}</b></div>
     ${ios && !standalone ? '<div style="background:var(--panel2);padding:10px;border-radius:12px;font-size:13px">📱 iPhone\'da bildirim için önce Safari\'de <b>Paylaş → Ana Ekrana Ekle</b> yap, sonra uygulamayı ana ekrandaki HK CHAT simgesinden açıp buraya gel.</div>' : ''}
     ${st !== 'granted' && st !== 'yok' ? '<button class="btn" data-on>Bildirimleri aç</button>' : st === 'granted' ? '<button class="btn ghost" data-test>Deneme bildirimi gönder</button>' : ''}`);
@@ -1688,7 +1688,7 @@ function notifSheet(first) {
 }
 let installEvt = null; window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
 function installSheet() {
-  const ov = sheet('📲 Telefona / bilgisayara kur', `${installEvt ? '<button class="btn" data-i>Uygulamayı yükle</button>' : ''}
+  const ov = sheet('Telefona / bilgisayara kur', `${installEvt ? '<button class="btn" data-i>Uygulamayı yükle</button>' : ''}
     <div><b>Android (Chrome):</b> sağ üstte ⋮ → <b>Ana ekrana ekle / Uygulamayı yükle</b>.</div>
     <div><b>iPhone (Safari):</b> alttaki <b>Paylaş</b> düğmesi → <b>Ana Ekrana Ekle</b>.</div>
     <div><b>Bilgisayar (Chrome/Edge):</b> adres çubuğunun sağındaki <b>yükle</b> simgesi. Sonra ▣ düğmesiyle yüzen pencereyi aç.</div>
@@ -1718,16 +1718,16 @@ async function adminPanel() {
   const body = h(`<div style="display:flex;flex-direction:column;gap:10px">
     <div class="stat"><div><b>${s.users ?? '-'}</b><span>kullanıcı</span></div><div><b>${s.messages ?? '-'}</b><span>toplam mesaj</span></div><div><b>${s.today ?? '-'}</b><span>bugün</span></div><div><b>${s.media ?? '-'}</b><span>medya</span></div><div><b>${s.groups ?? '-'}</b><span>grup / kanal</span></div><div><b>${fmtSize(s.storage || 0)}</b><span>depolama (1 GB'tan)</span></div></div>
     <div style="height:8px;background:var(--panel2);border-radius:6px;overflow:hidden"><div style="height:100%;width:${Math.min(100, (s.storage || 0) / 1073741824 * 100)}%;background:var(--accg)"></div></div>
-    <div class="sec">🏆 En aktifler</div>${top.map((t, i) => `<div class="row">${['🥇', '🥈', '🥉', '4.', '5.'][i]} ${avHTML(S.prof.get(t.sender), 's')}<div class="mid"><div class="nm">${esc(pname(t.sender))}</div></div><b>${t.n}</b></div>`).join('')}
+    <div class="sec">En aktifler</div>${top.map((t, i) => `<div class="row">${['🥇', '🥈', '🥉', '4.', '5.'][i]} ${avHTML(S.prof.get(t.sender), 's')}<div class="mid"><div class="nm">${esc(pname(t.sender))}</div></div><b>${t.n}</b></div>`).join('')}
     <div id="admAppr"></div>
     <label class="chk"><input type="checkbox" id="admReq"> 🛡️ Yeni kayıtlar benim onayımı beklesin</label>
-    <div class="sec">🔑 Şifre sıfırlama istekleri (${(rs || []).length})</div>
+    <div class="sec">Şifre sıfırlama istekleri (${(rs || []).length})</div>
     ${(rs || []).map(r => `<div class="row" data-r="${r.id}"><div class="mid"><div class="nm">@${esc(r.username)}</div><div class="pv">${esc(r.note || '')} · ${fmtFull(r.created_at)}</div></div><button class="btn sm" data-ok>Onayla</button><button class="btn sm ghost" data-no>Reddet</button></div>`).join('') || '<div style="color:var(--ink3);font-size:13px">Bekleyen istek yok</div>'}
     <div style="font-size:12px;color:var(--ink3)">Onaylayınca kullanıcı, istekte yazdığı yeni şifreyle girebilir.</div>
-    <div class="sec">👥 Kullanıcılar</div><div class="ul"></div>
+    <div class="sec">Kullanıcılar</div><div class="ul"></div>
     <div class="sec">Ben</div><button class="opt" data-pw>${I('key')}<span class="grow">Kendi şifremi değiştir</span></button>
   </div>`);
-  const ov = sheet('🛡️ Yönetici paneli', body, { wide: true });
+  const ov = sheet('Yönetici paneli', body, { wide: true });
   $$('[data-r]', body).forEach(r => {
     r.querySelector('[data-ok]').onclick = async () => { const { error } = await sb.rpc('approve_reset', { p_id: r.dataset.r }); if (error) return errT(error); toast('✅ Şifre yenilendi'); r.remove(); };
     r.querySelector('[data-no]').onclick = async () => { const { error } = await sb.rpc('reject_reset', { p_id: r.dataset.r }); if (error) return errT(error); r.remove(); };

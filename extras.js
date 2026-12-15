@@ -171,7 +171,7 @@ const hkExtras = (() => {
   function previewVideo(file) {
     const url = URL.createObjectURL(file);
     const body = h(`<div style="display:flex;flex-direction:column;gap:10px"><video src="${url}" controls playsinline style="width:100%;max-height:50vh;border-radius:12px;background:#000"></video><div style="font-size:12px;color:var(--ink3)">${H.fmtSize(file.size)}</div><input placeholder="Açıklama ekle…" data-c><label class="chk"><input type="checkbox" data-o>🔒 Tek görüntülük gönder</label></div>`);
-    const ov = H.sheet('🎬 Videoyu gönder', body, { foot: '<button class="btn ghost" data-n>Vazgeç</button><button class="btn" data-y>Gönder</button>' });
+    const ov = H.sheet('Videoyu gönder', body, { foot: '<button class="btn ghost" data-n>Vazgeç</button><button class="btn" data-y>Gönder</button>' });
     ov.el.querySelector('[data-n]').onclick = () => ov.close();
     ov.el.querySelector('[data-y]').onclick = () => { ov.close(); H.sendFile(file, { caption: body.querySelector('[data-c]').value.trim() || null, once: body.querySelector('[data-o]').checked }); };
   }
@@ -336,7 +336,7 @@ const hkExtras = (() => {
     const body = h(`<div style="display:flex;flex-direction:column;gap:8px"><input data-q placeholder="Soru (ör. Akşam nerede buluşalım?)" maxlength="200"><div class="sec">Seçenekler</div><div data-o></div><button class="btn ghost sm" data-add>+ Seçenek ekle</button></div>`);
     const add = (v = '') => { const n = $$('[data-o] input', body).length; if (n >= 10) return; body.querySelector('[data-o]').appendChild(h(`<input placeholder="Seçenek ${n + 1}" value="${esc(v)}" maxlength="80" style="margin-bottom:6px">`)); };
     add(); add(); body.querySelector('[data-add]').onclick = () => add();
-    const ov = H.sheet('📊 Anket oluştur', body, { foot: '<button class="btn" data-y>Gönder</button>' });
+    const ov = H.sheet('Anket oluştur', body, { foot: '<button class="btn" data-y>Gönder</button>' });
     ov.el.querySelector('[data-y]').onclick = () => {
       const q = body.querySelector('[data-q]').value.trim(); const opts = $$('[data-o] input', body).map(i => i.value.trim()).filter(Boolean);
       if (!q || opts.length < 2) return H.toast('Soru ve en az 2 seçenek yaz');
@@ -352,7 +352,7 @@ const hkExtras = (() => {
     let ms = since ? all.filter(m => m.created_at > since && m.sender !== S.me.id) : [];
     let note = 'Sen yokken';
     if (ms.length < 3) { ms = all.slice(-60); note = 'Son konuşmalarda'; }
-    if (!ms.length) return H.sheet('✨ Sohbet özeti', '<div>Özetlenecek mesaj yok.</div>');
+    if (!ms.length) return H.sheet('Sohbet özeti', '<div>Özetlenecek mesaj yok.</div>');
     const by = {}; const kinds = {}; const words = {};
     ms.forEach(m => { by[m.sender] = (by[m.sender] || 0) + 1; kinds[m.kind] = (kinds[m.kind] || 0) + 1; (m.body || '').toLowerCase().replace(/https?:\S+/g, '').match(/[a-zçğıöşü]{4,}/g)?.forEach(w => { if (!STOP.has(w)) words[w] = (words[w] || 0) + 1; }); });
     const top = Object.entries(by).sort((a, b) => b[1] - a[1]);
@@ -368,12 +368,12 @@ const hkExtras = (() => {
     const ment = ms.filter(m => H.mentionsMe(m)); if (ment.length) parts.push(`⚠️ Senden <b>${ment.length} kez</b> bahsedildi (${ment.map(m => esc(H.pname(m.sender))).filter((v, i, a) => a.indexOf(v) === i).join(', ')}).`);
     const q = ms.filter(m => m.kind === 'text' && /\?\s*$/.test(m.body || '')).slice(-2); if (q.length) parts.push(`Sorulan sorular: ${q.map(m => `“${esc(m.body.slice(0, 80))}”`).join(' · ')}.`);
     const highlights = ms.filter(m => m.kind === 'text' && (m.body || '').length > 25).sort((a, b) => ((S.reacts.get(b.id)?.size || 0) - (S.reacts.get(a.id)?.size || 0)) || b.body.length - a.body.length).slice(0, 3);
-    H.sheet('✨ Ben yokken ne konuşuldu?', `<div style="line-height:1.6">${parts.join(' ')}</div>${highlights.length ? `<div class="sec">Öne çıkan mesajlar</div>${highlights.map(m => `<div class="row" style="align-items:flex-start">${H.avHTML(S.prof.get(m.sender), 's')}<div class="mid"><div class="nm">${esc(H.pname(m.sender))}</div><div style="font-size:13px;color:var(--ink2)">${esc(m.body.slice(0, 200))}</div></div></div>`).join('')}` : ''}`);
+    H.sheet('Ben yokken ne konuşuldu?', `<div style="line-height:1.6">${parts.join(' ')}</div>${highlights.length ? `<div class="sec">Öne çıkan mesajlar</div>${highlights.map(m => `<div class="row" style="align-items:flex-start">${H.avHTML(S.prof.get(m.sender), 's')}<div class="mid"><div class="nm">${esc(H.pname(m.sender))}</div><div style="font-size:13px;color:var(--ink2)">${esc(m.body.slice(0, 200))}</div></div></div>`).join('')}` : ''}`);
   }
 
   /* ---------- grup istatistikleri ---------- */
   async function groupStats(c) {
-    const ov = H.sheet('📊 Grup istatistikleri · ' + esc(H.chatName(c)), '<div>Hesaplanıyor…</div>', { wide: true });
+    const ov = H.sheet('Grup istatistikleri · ' + esc(H.chatName(c)), '<div>Hesaplanıyor…</div>', { wide: true });
     let all = [], from = 0;
     while (from < 20000) { const { data } = await sb.from('messages').select('sender,kind,body,created_at').eq('chat', c).eq('deleted', false).range(from, from + 999); all.push(...(data || [])); if (!data || data.length < 1000) break; from += 1000; }
     const st = {}; const emo = /\p{Extended_Pictographic}/gu;
@@ -386,9 +386,9 @@ const hkExtras = (() => {
     const hours = Array(24).fill(0); all.forEach(m => hours[new Date(m.created_at).getHours()]++); const mxh = Math.max(1, ...hours);
     const rank = Object.entries(st).sort((a, b) => b[1].n - a[1].n);
     ov.body.innerHTML = `<div class="stat"><div><b>${all.length}</b><span>mesaj</span></div><div><b>${Object.keys(st).length}</b><span>konuşan kişi</span></div><div><b>${all.filter(m => ['image', 'video'].includes(m.kind)).length}</b><span>medya</span></div><div><b>${busiest ? new Date(busiest[0]).toLocaleDateString('tr-TR') : '-'}</b><span>en hareketli gün${busiest ? ` (${busiest[1]})` : ''}</span></div></div>
-      <div class="sec">🏅 Rozetler</div>${badges || '<div style="color:var(--ink3)">Henüz yeterli mesaj yok</div>'}
+      <div class="sec">Rozetler</div>${badges || '<div style="color:var(--ink3)">Henüz yeterli mesaj yok</div>'}
       <div class="sec">⏰ Saatlere göre</div><div style="display:flex;align-items:flex-end;gap:2px;height:80px">${hours.map((n, i) => `<div title="${i}:00 · ${n}" style="flex:1;height:${Math.max(3, n / mxh * 100)}%;background:var(--accg);border-radius:3px 3px 0 0;opacity:${.35 + n / mxh * .65}"></div>`).join('')}</div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink3)"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
-      <div class="sec">📈 Sıralama</div>${rank.map(([u, s], i) => `<div class="row">${i + 1}. ${H.avHTML(S.prof.get(u), 's')}<div class="mid"><div class="nm">${esc(H.pname(u))}</div><div style="height:6px;background:var(--panel2);border-radius:4px;margin-top:4px"><div style="height:100%;width:${s.n / rank[0][1].n * 100}%;background:var(--accg);border-radius:4px"></div></div></div><b>${s.n}</b></div>`).join('')}`;
+      <div class="sec">Sıralama</div>${rank.map(([u, s], i) => `<div class="row">${i + 1}. ${H.avHTML(S.prof.get(u), 's')}<div class="mid"><div class="nm">${esc(H.pname(u))}</div><div style="height:6px;background:var(--panel2);border-radius:4px;margin-top:4px"><div style="height:100%;width:${s.n / rank[0][1].n * 100}%;background:var(--accg);border-radius:4px"></div></div></div><b>${s.n}</b></div>`).join('')}`;
   }
 
   /* ---------- hikâye / durum ---------- */

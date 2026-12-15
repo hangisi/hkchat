@@ -625,10 +625,35 @@ function markRead(c) {
 }
 
 /* ---------- ALT SEKME ÇUBUĞU ---------- */
+let pendingTab = null;
+function tabPage() { const a = $$('.tabpage'); return a[a.length - 1] || null; }
+function closeTabPages() {
+  $$('.ov.tabpage').forEach(o => { o._byTab = true; o.close ? o.close() : o.remove(); });
+  const r = $('#reels.tabpage'); if (r) r.querySelector('[data-x]')?.click();
+}
+function watchTabPages() {
+  let ret = null, retEl = null;
+  new MutationObserver(ms => {
+    let goneTab = null;
+    for (const m of ms) for (const n of m.removedNodes) if (n.nodeType === 1 && n.classList?.contains('tabpage') && n.dataset.tab !== 'reels' && !n._byTab) goneTab = n.dataset.tab;
+    for (const m of ms) for (const n of m.addedNodes) {
+      if (n.nodeType !== 1) continue;
+      if (pendingTab && ((pendingTab === 'reels' && n.id === 'reels') || (pendingTab !== 'reels' && n.classList.contains('ov')))) { n.classList.add('tabpage'); n.dataset.tab = pendingTab; pendingTab = null; }
+      else if (goneTab && n.classList.contains('ov')) { ret = goneTab; retEl = n; }
+    }
+    if (retEl && !retEl.isConnected) { const t = ret; ret = retEl = null; if (!S.cur && !$$('.ov').length && isMobile()) setTimeout(() => { if (!S.cur && !$$('.ov').length) $(`#tabbar [data-tab="${t}"]`)?.click(); }, 50); }
+    updTab();
+  }).observe(appEl, { childList: true });
+}
 function updTab() {
   const bar = $('#tabbar'); if (!bar) return;
-  D().body.classList.toggle('inchat', !!S.cur);
-  const act = S.cur ? '' : S.view === 'home' ? 'home' : 'chats';
+  const b = D().body; b.classList.toggle('inchat', !!S.cur);
+  const tp = tabPage();
+  b.classList.toggle('reelstab', !!$('#reels.tabpage'));
+  b.classList.toggle('ovopen', !!$$('.ov').find(o => !o.classList.contains('tabpage')) || !!$('#call:not(.mini)') || (!!$('#reels') && !$('#reels.tabpage')));
+  if (tp && !b.classList.contains('ovopen')) b.classList.remove('inchat');
+  appEl.style.setProperty('--tabh', (bar.offsetHeight || 64) + 'px');
+  const act = tp ? tp.dataset.tab : S.cur ? '' : S.view === 'home' ? 'home' : 'chats';
   $$('[data-tab]', bar).forEach(b => b.classList.toggle('on', b.dataset.tab === act));
   const n = S.unreadTotal || 0; const bn = bar.querySelector('.tbn'); if (bn) { bn.classList.toggle('hide', !n); bn.textContent = n > 99 ? '99+' : n; }
 }
@@ -665,8 +690,12 @@ function renderShell() {
   $('#bFloat').onclick = () => goFloat();
   $('#bHome').onclick = () => openHome();
   $('#bReels').onclick = () => hkReels.open();
+  watchTabPages();
   $$('#tabbar [data-tab]').forEach(b => b.onclick = () => {
     vib(8); const t = b.dataset.tab;
+    const cur = tabPage(); if (cur && cur.dataset.tab === t) return;
+    closeTabPages();
+    if (isMobile() && ['reels', 'me', 'theme'].includes(t)) pendingTab = t;
     if (t === 'home') openHome();
     else if (t === 'chats') { if (S.cur || S.view === 'home') { if (isMobile()) { S.view = null; closeChat(); } else openHome(true); } $('#list')?.scrollTo({ top: 0, behavior: 'smooth' }); }
     else if (t === 'reels') hkReels.open();

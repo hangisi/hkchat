@@ -1314,3 +1314,23 @@ body.light #ctx,body.light .attach{border-color:rgb(0 0 0 / .08)!important}
   .toast{bottom:calc(100px + var(--sab))}
 }
 body.inpage-win #tabbar,body.pipbubble #tabbar{display:none}
+
+/* ============ v18: sekmeden açılan tam sayfalar (telefon) ============ */
+@media (max-width:760px){
+  #tabbar{z-index:120}
+  body.reelstab #tabbar{z-index:160}
+  body.ovopen #tabbar{display:none}
+  .ov.tabpage{bottom:var(--tabh,64px);padding:var(--sat) 0 0;background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none;align-items:stretch;animation:tpIn .28s cubic-bezier(.2,.9,.3,1) both}
+  .ov.tabpage>.sheet{max-width:none;max-height:none;height:100%;width:100%;border-radius:0;border:0;box-shadow:none;animation:none}
+  .ov.tabpage>.sheet>.sh [data-x]{display:none}
+  .ov.tabpage .profsheet{max-height:none!important}
+  #reels.tabpage{bottom:var(--tabh,64px)}
+  #reels.tabpage .rtop [data-x]{visibility:hidden}
+  #reels.tabpage .rbar,#reels.tabpage .rprog{bottom:0}
+  #reels.tabpage .rinfo{bottom:18px}
+  #reels.tabpage .reel .rinfo{bottom:36px}
+  #reels.tabpage .rside{bottom:110px}
+  #reels.tabpage .rext{padding-bottom:96px}
+  body.reelstab #tabbar{background:rgb(0 0 0 / .85);border-top-color:#ffffff1a}
+}
+@keyframes tpIn{from{opacity:0;transform:translateY(14px)}}

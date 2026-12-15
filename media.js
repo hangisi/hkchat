@@ -186,8 +186,6 @@ const hkMedia = (() => {
           if (cancel) throw new Error('cancel');
         }
       } catch (e) { busy = false; prog.remove(); if (e.message !== 'cancel') H.toast('Hazırlanamadı: ' + (e.message || e)); return; }
-      const big = out.find(o => o.file.size > 50 * 1024 * 1024);
-      if (big) { busy = false; prog.remove(); return H.toast(`Dosya çok büyük (${H.fmtSize(big.file.size)}). En fazla 50 MB; videoyu kısalt.`); }
       prog.remove(); busy = false; close();
       (opts.onSend || (list => { for (const o of list) H.sendFile(o.file, { caption: o.caption, once: o.once }); }))(out);
     };
@@ -198,12 +196,12 @@ const hkMedia = (() => {
   async function exportImage(it) {
     const ops = FX[it.fx][1];
     if (!ops.length && it.edited) return it.file;
-    if (!ops.length && it.file.size < 1.5 * 1024 * 1024 && /jpe?g|png|webp/.test(it.file.type)) return it.file;
+    if (!ops.length && /jpe?g|png|webp|heic|heif|avif/.test(it.file.type)) return it.file; // düzenlenmemiş fotoğraf: orijinal kalite, boyut sınırı yok
     if (/gif/.test(it.file.type) && !ops.length) return it.file;
-    const img = await loadImg(it.url); const MAX = 2560; const s = Math.min(1, MAX / Math.max(img.width, img.height));
+    const img = await loadImg(it.url); const MAX = /iPhone|iPad|iPod/.test(navigator.userAgent) ? 4096 : 8192; const s = Math.min(1, MAX / Math.max(img.width, img.height));
     const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
     drawFX(c.getContext('2d', { willReadFrequently: !ctxFilterOK }), img, c.width, c.height, ops);
-    const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .9));
+    const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .95));
     return new File([b], (it.src.name || 'foto').replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
   }
 
@@ -222,7 +220,7 @@ const hkMedia = (() => {
       let ac = null;
       try {
         await new Promise((r, j) => { v.onloadeddata = r; v.onerror = () => j(new Error('video açılamadı')); });
-        const W = v.videoWidth, Hh = v.videoHeight; const s = Math.min(1, 1280 / Math.max(W, Hh));
+        const W = v.videoWidth, Hh = v.videoHeight; const s = Math.min(1, 1920 / Math.max(W, Hh));
         const c = document.createElement('canvas'); c.width = Math.round(W * s / 2) * 2; c.height = Math.round(Hh * s / 2) * 2;
         const ctx = c.getContext('2d', { willReadFrequently: !!ops.length && !ctxFilterOK });
         const stream = c.captureStream(30);
@@ -235,7 +233,7 @@ const hkMedia = (() => {
           } catch (e) { v.muted = true; }
         } else v.muted = true;
         const type = pickType();
-        const mr = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 3_000_000, audioBitsPerSecond: 128_000 });
+        const mr = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: Math.max(W, Hh) * s > 1300 ? 8_000_000 : 5_000_000, audioBitsPerSecond: 160_000 });
         const chunks = []; mr.ondataavailable = e => e.data.size && chunks.push(e.data);
         await new Promise(r => { v.onseeked = r; v.currentTime = it.start; setTimeout(r, 2000); });
         drawFX(ctx, v, c.width, c.height, ops);

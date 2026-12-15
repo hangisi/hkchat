@@ -6,6 +6,16 @@ const hkCalls = (() => {
     { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
     { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }
   ];
+  let iceCache = null, iceAt = 0;
+  async function getIce() {
+    if (iceCache && Date.now() - iceAt < 6 * 3600e3) return iceCache;
+    try {
+      const r = await Promise.race([sb.functions.invoke('turn', { body: {} }), new Promise(res => setTimeout(() => res({}), 4000))]);
+      const extra = r?.data?.iceServers || [];
+      if (extra.length) { iceCache = [ICE[0], ...extra, ICE[1]]; iceAt = Date.now(); return iceCache; }
+    } catch (e) { }
+    return ICE;
+  }
   let C = null;            // aktif arama
   let incoming = null;     // gelen arama
   const seenGroupCalls = new Set();
@@ -51,7 +61,8 @@ const hkCalls = (() => {
   async function enter(o) {
     C = { ...o, peers: new Map(), stream: null, camOn: false, micOn: true, screen: null, blur: null, startedAt: Date.now(), connectedAt: null, facing: 'user', remoteState: new Map() };
     showUI(true);
-    C.stream = await getMedia(o.video);
+    const [st, ice] = await Promise.all([getMedia(o.video), getIce()]);
+    C && (C.ice = ice); C ? C.stream = st : st.getTracks().forEach(t => t.stop());
     if (!C) { C?.stream?.getTracks().forEach(t => t.stop()); return; }
     C.camTrack = C.stream.getVideoTracks()[0] || null; C.camOn = !!C.camTrack;
     C.micTrack = C.stream.getAudioTracks()[0] || null; C.micOn = !!C.micTrack;
@@ -79,14 +90,16 @@ const hkCalls = (() => {
   }
   const myCall = () => ({ id: C.id, chat: C.chat, video: C.video });
   function makePeer(pid) {
-    const pc = new RTCPeerConnection({ iceServers: ICE, bundlePolicy: 'max-bundle' });
-    const p = { id: pid, pc, stream: new MediaStream(), queue: [], tries: 0, offerT: null, discT: null };
+    const pc = new RTCPeerConnection({ iceServers: C.ice || ICE, bundlePolicy: 'max-bundle' });
+    const born = Date.now();
+    const p = { id: pid, pc, stream: new MediaStream(), queue: [], tries: 0, offerT: null, discT: null, born };
+    p.failT = setTimeout(() => { if (C && C.peers.get(pid) === p && pc.connectionState !== 'connected') { p.slow = true; renderTiles(); } }, 20000);
     C.peers.set(pid, p);
     pc.onicecandidate = e => { if (e.candidate) sig(pid, { cand: e.candidate.toJSON() }); };
     pc.ontrack = e => { if (!p.stream.getTracks().includes(e.track)) p.stream.addTrack(e.track); e.track.onunmute = () => renderTiles(); e.track.onmute = () => renderTiles(); renderTiles(); attachAnalyser(p); };
     pc.onconnectionstatechange = () => {
       const s = pc.connectionState; renderTiles();
-      if (s === 'connected') { clearTimeout(p.discT); p.tries = 0; }
+      if (s === 'connected') { clearTimeout(p.discT); p.tries = 0; p.slow = false; }
       if (s === 'failed') restart(p);
       if (s === 'disconnected') { clearTimeout(p.discT); p.discT = setTimeout(() => { if (pc.connectionState !== 'connected') restart(p); }, 5000); }
     };
@@ -110,6 +123,7 @@ const hkCalls = (() => {
   }
   async function onSig(m) {
     if (!C || m.to !== S.me.id) return;
+    if (m.bye) { if (!C.group) { H.toast('Arama sona erdi'); leave(); } else dropPeer(m.from); return; }
     let p = C.peers.get(m.from); if (!p) p = makePeer(m.from);
     const pc = p.pc;
     try {
@@ -130,7 +144,7 @@ const hkCalls = (() => {
   }
   function sig(to, data) { C?.room?.send({ type: 'broadcast', event: 'sig', payload: { from: S.me.id, to, ...data } }); }
   function sendState() { C?.room?.send({ type: 'broadcast', event: 'st', payload: { from: S.me.id, cam: !!localTrack('video'), mic: C.micOn && !!C.micTrack, screen: !!C.screen } }); }
-  function dropPeer(pid) { const p = C.peers.get(pid); if (!p) return; clearTimeout(p.offerT); clearTimeout(p.discT); try { p.pc.close(); } catch (e) { } C.peers.delete(pid); C.remoteState.delete(pid); }
+  function dropPeer(pid) { const p = C.peers.get(pid); if (!p) return; clearTimeout(p.offerT); clearTimeout(p.failT); clearTimeout(p.discT); try { p.pc.close(); } catch (e) { } C.peers.delete(pid); C.remoteState.delete(pid); }
   async function setVideoTrack() { const t = localTrack('video'); for (const p of C.peers.values()) { const tr = p.pc.getTransceivers().find(x => x.receiver.track.kind === 'video'); if (tr) await tr.sender.replaceTrack(t).catch(() => { }); } sendState(); renderTiles(); }
   async function setAudioTrack() { for (const p of C.peers.values()) { const tr = p.pc.getTransceivers().find(x => x.receiver.track.kind === 'audio'); if (tr) await tr.sender.replaceTrack(C.micTrack).catch(() => { }); } }
 
@@ -194,6 +208,8 @@ const hkCalls = (() => {
       else { body = `Cevapsız ${v} arama`; meta = { missed: true, ringing: false, to: [S.chats.get(c.chat)?.other] }; }
       sb.rpc('update_call', { p_id: c.msgId, p_body: body, p_meta: meta }).then(() => { });
     }
+    if (!c.group) for (const pid of c.peers.keys()) { try { c.room?.send({ type: 'broadcast', event: 'sig', payload: { from: S.me.id, to: pid, bye: 1 } }); } catch (e) { } }
+    if (!c.group && c.peers.size) await new Promise(r => setTimeout(r, 200));
     for (const p of c.peers.values()) { try { p.pc.close(); } catch (e) { } }
     c.blur?.stop(); c.screen?.track.stop(); c.stream?.getTracks().forEach(t => t.stop()); c.camTrack?.stop();
     try { await c.room?.untrack(); } catch (e) { } try { sb.removeChannel(c.room); } catch (e) { }
@@ -240,15 +256,24 @@ const hkCalls = (() => {
     for (const k of want) {
       let t = box.querySelector(`.tile[data-p="${k}"]`);
       const me = k === 'me'; const uid = me ? S.me.id : k; const p = me ? null : C.peers.get(k);
-      if (!t) { t = h(`<div class="tile ${me ? 'me' : ''}" data-p="${k}"><video autoplay playsinline ${me ? 'muted' : ''}></video>${H.avHTML(S.prof.get(uid))}<div class="nm"></div></div>`); box.appendChild(t); }
-      const v = t.querySelector('video');
+      if (!t) { t = h(`<div class="tile ${me ? 'me' : ''}" data-p="${k}"><video autoplay playsinline muted></video>${me ? '' : '<audio autoplay></audio>'}${H.avHTML(S.prof.get(uid))}<div class="nm"></div><div class="cwarn hide"></div></div>`); box.appendChild(t); }
+      const v = t.querySelector('video'); v.muted = true;
       const stream = me ? new MediaStream([localTrack('video')].filter(Boolean)) : p.stream;
-      if (me) { const lt = localTrack('video'); if (v._t !== lt) { v._t = lt; v.srcObject = lt ? stream : null; } }
-      else if (v.srcObject !== p.stream) { v.srcObject = p.stream; v.play().catch(() => { }); }
+      if (me) { const lt = localTrack('video'); if (v._t !== lt) { v._t = lt; v.srcObject = lt ? stream : null; if (lt) v.play().catch(() => { }); } }
+      else {
+        if (v.srcObject !== p.stream) { v.srcObject = p.stream; }
+        if (v.paused) v.play().catch(() => { });
+        const au = t.querySelector('audio'); const ats = p.stream.getAudioTracks();
+        if (au && ats.length && au._n !== ats.map(x => x.id).join()) { au._n = ats.map(x => x.id).join(); au.srcObject = new MediaStream(ats); }
+        if (au && au.srcObject && au.paused) au.play().then(() => $('#call .unlock')?.remove()).catch(() => showUnlock());
+        const w = t.querySelector('.cwarn'); const cs = p.pc.connectionState;
+        const bad = cs === 'failed' || (p.slow && cs !== 'connected');
+        w.classList.toggle('hide', !bad); if (bad) w.innerHTML = `<b>Bağlantı kurulamıyor</b><span>İnternetiniz bu aramaya izin vermiyor olabilir (ör. mobil veri ↔ başka ağ). Yeniden deneniyor…</span>`;
+      }
       const rs = me ? null : C.remoteState.get(k);
       const hasVid = me ? !!localTrack('video') : (p.stream.getVideoTracks().some(x => x.readyState === 'live' && !x.muted) && rs?.cam !== false);
       v.style.visibility = hasVid ? 'visible' : 'hidden'; t.classList.toggle('hasvid', hasVid);
-      t.classList.toggle('screen', me && !!C.screen);
+      t.classList.toggle('screen', me ? !!C.screen : !!rs?.screen);
       t.classList.toggle('ringing', !me && false);
       const st = me ? '' : (p.pc.connectionState === 'connected' ? '' : ' · bağlanıyor…');
       const mic = me ? C.micOn : rs?.mic !== false;
@@ -257,6 +282,12 @@ const hkCalls = (() => {
     if (!C.peers.size && !C.group && C.starter) { const t = box.querySelector('.tile[data-p="me"]'); if (t && !localTrack('video')) { t.querySelector('.av').outerHTML = H.avHTML(S.prof.get(S.chats.get(C.chat).other)); t.classList.add('ringing'); } }
     else { const t = box.querySelector('.tile[data-p="me"]'); if (t?.classList.contains('ringing')) { t.classList.remove('ringing'); t.querySelector('.av').outerHTML = H.avHTML(S.prof.get(S.me.id)); } }
     updTimer();
+  }
+  function showUnlock() {
+    const el = $('#call'); if (!el || el.querySelector('.unlock')) return;
+    const b = h(`<button class="unlock">${I('vol')} Sesi açmak için dokun</button>`);
+    b.onclick = () => { $$('#call audio').forEach(a => a.play().catch(() => { })); $$('#call video').forEach(v => v.play().catch(() => { })); b.remove(); };
+    el.appendChild(b);
   }
   function W() { return H.W(); }
   function ringback(on) { clearInterval(ringT); ringT = null; if (on) { const f = () => H.beep([[425, .9]], .05); f(); ringT = setInterval(f, 3000); } }

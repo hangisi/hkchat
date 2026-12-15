@@ -153,10 +153,10 @@ const hkExtras = (() => {
       const rs = new MediaStream([...stream.getVideoTracks(), ...(mic ? mic.getAudioTracks() : [])]);
       const mime = pickMime(['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4;codecs=avc1,mp4a', 'video/mp4']);
       chunks = []; size = 0;
-      try { mr = new MediaRecorder(rs, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 1_500_000, audioBitsPerSecond: 64000 }); }
+      try { mr = new MediaRecorder(rs, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 2_500_000, audioBitsPerSecond: 128000 }); }
       catch (e) { starting = false; return H.toast('Video kaydı başlatılamadı'); }
       mr.onerror = () => { H.toast('Kayıt hatası oluştu'); try { mr.stop(); } catch (e) { } };
-      mr.ondataavailable = e => { if (e.data.size) { chunks.push(e.data); size += e.data.size; if (size > 48 * 1048576 && mr.state === 'recording') { H.toast('50 MB sınırına ulaşıldı, kayıt durduruldu'); mr.stop(); } } };
+      mr.ondataavailable = e => { if (e.data.size) { chunks.push(e.data); size += e.data.size; } };
       mr.onstop = () => {
         clearInterval(tick); const type = (mr.mimeType || 'video/webm').split(';')[0]; const blob = new Blob(chunks, { type });
         if (!chunks.length) { close(); return H.toast('Video kaydedilemedi'); }
@@ -174,7 +174,7 @@ const hkExtras = (() => {
   function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
   async function editor(file, cb, opts = {}) {
     let img; try { img = await loadImg(URL.createObjectURL(file)); } catch (e) { return H.toast('Fotoğraf açılamadı'); }
-    const MAX = 2048; let sc = Math.min(1, MAX / Math.max(img.width, img.height));
+    const MAX = /iPhone|iPad|iPod/.test(navigator.userAgent) ? 4096 : 6144; let sc = Math.min(1, MAX / Math.max(img.width, img.height));
     const cv = document.createElement('canvas'); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
     const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0, cv.width, cv.height);
     const undo = [];
@@ -400,9 +400,9 @@ const hkExtras = (() => {
     };
   }
   const REACTS = ['❤️', '😂', '😮', '😢', '👏', '🔥'];
-  function viewStories(uid, by, order) {
+  function viewStories(uid, by, order, startId) {
     const users = order ? order.slice(order.indexOf(uid)) : [uid];
-    let ui = 0, si = 0, timer = null, prog = 0, dur = 5000, closed = false;
+    let ui = 0, si = Math.max(0, startId ? (by[uid] || []).findIndex(s => s.id === startId) : 0), timer = null, prog = 0, dur = 5000, closed = false;
     const holds = new Set(); const paused = () => holds.size > 0;
     const el = h(`<div class="sv in"><div class="svbg"></div><div class="frame"><div class="bars"></div><div class="hd"></div><div class="content"></div><div class="nav" style="left:0" data-p></div><div class="nav" style="right:0" data-n></div><div class="ft"></div></div>
       <div class="vpanel"><div class="vgrab"><i></i></div><div class="vhead"></div><div class="vlist"></div></div></div>`);
@@ -435,7 +435,7 @@ const hkExtras = (() => {
       if (!await H.ask('Bu hikâye silinsin mi?', 'Sil')) return;
       const list = by[users[ui]];
       const { error } = await sb.from('stories').delete().eq('id', s.id); if (error) return H.errT(error);
-      if (s.file_path) sb.storage.from('media').remove([s.file_path]);
+      if (s.file_path) H.rmMedia(s.file_path);
       S.stories = S.stories.filter(x => x.id !== s.id);
       list.splice(si, 1); closeViews(); H.toast('Hikâye silindi');
       if (!list.length) return close(); si = Math.min(si, list.length - 1); show();
@@ -475,14 +475,14 @@ const hkExtras = (() => {
         const inp = ft.querySelector('input'), sr = ft.querySelector('.sreacts');
         inp.onfocus = () => { setPause('type', true); sr.classList.remove('hide'); };
         inp.onblur = () => setTimeout(() => { setPause('type', false); sr.classList.add('hide'); }, 150);
-        const label = s.kind === 'text' ? '“' + (s.body || '').slice(0, 40) + '”' : s.kind === 'image' ? 'fotoğraf' : 'video';
+        const sm = { id: s.id, owner: u, kind: s.kind, url: s.file_url || null, text: s.kind === 'text' ? (s.body || '').slice(0, 120) : null, bg: s.bg || null, exp: s.expires_at || null };
         const react = async r => {
           const { error } = await sb.from('story_views').upsert({ story_id: s.id, user_id: S.me.id, reaction: r }, { onConflict: 'story_id,user_id' });
           if (error) return H.errT(error);
-          H.sendMsg({ kind: 'text', body: `${r} Hikâyene tepki verdi (${label})`, noReply: true }, H.dmId(S.me.id, u));
+          H.sendMsg({ kind: 'text', body: r, meta: { story: { ...sm, react: true } }, noReply: true }, H.dmId(S.me.id, u));
           ft.querySelector('[data-h]').classList.add('on'); burst(r); H.vib?.(20);
         };
-        const send = () => { const t = inp.value.trim(); if (!t) return; H.sendMsg({ kind: 'text', body: `↩️ Hikâyene yanıt (${label}): ${t}`, noReply: true }, H.dmId(S.me.id, u)); inp.value = ''; inp.blur(); H.toast('Yanıt gönderildi'); };
+        const send = () => { const t = inp.value.trim(); if (!t) return; H.sendMsg({ kind: 'text', body: t, meta: { story: sm }, noReply: true }, H.dmId(S.me.id, u)); inp.value = ''; inp.blur(); H.toast('Yanıt gönderildi'); };
         ft.querySelector('[data-send]').onclick = send; inp.onkeydown = e => { if (e.key === 'Enter') send(); };
         ft.querySelector('[data-h]').onclick = e => { e.stopPropagation(); react('❤️'); };
         $$('[data-r]', sr).forEach(b => b.onpointerdown = e => { e.preventDefault(); react(b.dataset.r); inp.blur(); });

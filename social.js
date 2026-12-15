@@ -132,7 +132,6 @@ window.hkSocial = (() => {
     ta.oninput = upd;
     el.querySelector('[data-pm]').onclick = async () => {
       const f = await H.pickFile('image/*,video/*'); if (!f.length) return;
-      if (f[0].size > 50 * 1048576) return H.toast('Dosya 50 MB’tan büyük olamaz');
       const set = x => { file = x; const u = URL.createObjectURL(x); prev.innerHTML = `<div class="pcm">${x.type.startsWith('video') ? `<video src="${u}" muted playsinline controls></video>` : `<img src="${u}" alt="">`}<button class="ib" data-rm>${I('x')}</button></div>`; prev.querySelector('[data-rm]').onclick = () => { file = null; prev.innerHTML = ''; upd(); }; upd(); };
       if (f[0].type.startsWith('image') && !/gif/.test(f[0].type)) hkExtras.editor(f[0], blob => set(new File([blob], 'gonderi.jpg', { type: 'image/jpeg' })), { noCaption: true, okText: 'Tamam' });
       else set(f[0]);

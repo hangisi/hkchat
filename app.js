@@ -4,7 +4,7 @@ const SB_URL = 'https://ehrdaknckyduayrulydf.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVocmRha25ja3lkdWF5cnVseWRmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNTE5NTAsImV4cCI6MjExMjgyNzk1MH0.LGK4H5IeK27aWDN9RSyxJZQkTq9qq8peKG0wXIXqmlc';
 const VAPID = 'BKQleuEbmNt5gSAVQNoTZOL-7CGVuwr_ciAKAwVNJw1a-yUYXMusUPSxnnXXT1WSlvjziJCVBOlpbUM0Qcz-aDs';
 const MAIL = '@halka.app';
-const MAXFILE = 50 * 1024 * 1024;
+const PART = 45 * 1024 * 1024; // Supabase ücretsiz planı tek dosyada 50 MB'a izin verir; büyük dosyalar parçalara bölünür
 const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'hkchat-auth' }, realtime: { params: { eventsPerSecond: 30 } } });
 
 /* ---------- küçük yardımcılar ---------- */
@@ -708,7 +708,7 @@ async function openChat(c, focusId) {
   if (c.startsWith('dm_')) ensureDM(c);
   if (!S.chats.has(c)) return;
   if (S.cur && S.cur !== c) { S.reply = null; S.edit = null; trackMe({ typing: null }); }
-  S.prevRead = S.prevRead || {}; if (S.prevRead[c] === undefined) S.prevRead[c] = S.reads.get(c)?.last_read || null;
+  S.prevRead = S.prevRead || {}; if (S.prevRead[c] === undefined || S.cur !== c) S.prevRead[c] = S.reads.get(c)?.last_read || null;
   if (isMobile() && !history.state?.chat) history.pushState({ chat: c }, '');
   if ((S.prefs.markUnread || []).includes(c)) { S.prefs.markUnread = S.prefs.markUnread.filter(x => x !== c); savePrefs(); }
   if (S.cur !== c) hkSocial.stopWatch(); S.view = null;
@@ -793,9 +793,35 @@ function renderMsgs(keep) {
   box.innerHTML = ''; box.appendChild(frag);
   box.querySelectorAll('.m').forEach(e => e.style.animation = 'none');
   if (keep === 'older') box.scrollTop = box.scrollHeight - prevH + prevTop;
-  else if (!keep || atBottom) box.scrollTop = box.scrollHeight;
-  const ulEl = !keep && box.querySelector('#unreadLine'); if (ulEl && ulEl.offsetTop < box.scrollHeight - box.clientHeight) box.scrollTop = Math.max(0, ulEl.offsetTop - 60);
+  else if (!keep) anchorOpen(box);
+  else if (atBottom) box.scrollTop = box.scrollHeight;
   renderSmart();
+}
+/* sohbet açılınca: okunmamış varsa ilk okunmamışa, yoksa en son kaldığın yere, o da yoksa en alta.
+   Fotoğraf/video sonradan yüklenip yükseklik değişse de konum korunur (kullanıcı kaydırana kadar). */
+S.pos = S.pos || JSON.parse(localStorage.getItem('hk-pos') || '{}');
+function scrollTarget(box) {
+  const ul = box.querySelector('#unreadLine');
+  if (ul) { box.scrollTop = Math.max(0, ul.offsetTop - 60); return; }
+  const p = S.pos[S.cur]; const el = p && !p.bottom && box.querySelector(`.m[data-id="${p.id}"]`);
+  if (el) { box.scrollTop = Math.max(0, el.offsetTop + el.offsetHeight - box.clientHeight + 8); return; }
+  box.scrollTop = box.scrollHeight;
+}
+function anchorOpen(box) {
+  scrollTarget(box);
+  box._anch?.(); let user = false, t0 = Date.now();
+  const stop = () => { user = true; }; const fix = () => { if (!user && Date.now() - t0 < 6000 && box.isConnected) scrollTarget(box); };
+  ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => box.addEventListener(e, stop, { passive: true, once: true }));
+  box.addEventListener('load', fix, true); box.addEventListener('loadedmetadata', fix, true);
+  const ro = window.ResizeObserver ? new ResizeObserver(fix) : null; ro?.observe(box); [...box.children].slice(-30).forEach(c => ro?.observe(c));
+  const end = () => { box.removeEventListener('load', fix, true); box.removeEventListener('loadedmetadata', fix, true); ro?.disconnect(); };
+  box._anch = end; setTimeout(end, 6000);
+}
+function savePos(box) {
+  if (!S.cur || !box) return;
+  const bottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  let id = null; if (!bottom) { const lim = box.scrollTop + box.clientHeight; for (const m of box.querySelectorAll('.m[data-id]')) { if (m.offsetTop + m.offsetHeight <= lim + 4) id = m.dataset.id; else break; } }
+  S.pos[S.cur] = { bottom, id }; clearTimeout(S._posT); S._posT = setTimeout(() => { try { localStorage.setItem('hk-pos', JSON.stringify(S.pos)); } catch (e) { } }, 400);
 }
 function appendMsg(m) {
   const box = $('#msgs'); if (!box) return;
@@ -869,7 +895,7 @@ function bodyHTML(m, hlq) {
     return `<div class="once" ${!mine && !openedByMe ? 'data-once' : ''}><div class="oc">1</div>${txt}</div>`;
   }
   switch (m.kind) {
-    case 'text': return `<div class="txt ${onlyEmoji(m.body) ? 'big' : ''}">${fmtText(m.body, hlq)}</div>${m.meta?.preview?.title ? linkPrev(m.meta.preview) : ''}`;
+    case 'text': return `${m.meta?.story ? storyRef(m) : ''}<div class="txt ${onlyEmoji(m.body) ? 'big' : ''}">${fmtText(m.body, hlq)}</div>${m.meta?.preview?.title ? linkPrev(m.meta.preview) : ''}`;
     case 'image': return `<img class="media" src="${u}" loading="lazy" data-lb alt="">${cap}`;
     case 'video': return m.meta?.round ? hkSocial.roundHTML(m) : `<video class="media" src="${u}#t=0.1" preload="metadata" data-lb playsinline></video>${cap}`;
     case 'game': return hkSocial.gameHTML(m);
@@ -882,6 +908,14 @@ function bodyHTML(m, hlq) {
     case 'call': { const miss = m.meta?.missed; return `<div class="callmsg ${miss ? 'miss' : ''}"><div class="ci">${I(m.meta?.video ? 'video' : 'phone')}</div><div><b>${esc(m.body || 'Arama')}</b><div style="font-size:12px;opacity:.75">${m.meta?.dur ? fmtDur(m.meta.dur) : miss ? 'Tekrar aramak için dokun' : ''}</div></div></div>`; }
     default: return `<div class="txt">${fmtText(m.body || '', hlq)}</div>`;
   }
+}
+function storyRef(m) {
+  const s = m.meta.story, mine = m.sender === S.me.id, live = S.stories?.some(x => x.id === s.id);
+  const who = mine ? (s.react ? `${esc(pname(s.owner).split(' ')[0])} kişisinin hikâyesine tepki verdin` : `${esc(pname(s.owner).split(' ')[0])} kişisinin hikâyesine yanıt verdin`) : (s.react ? 'Hikâyene tepki verdi' : 'Hikâyene yanıt verdi');
+  const th = !live && s.exp && new Date(s.exp) < new Date() ? `<div class="srth gone">${I('clock')}<small>Hikâye artık yok</small></div>`
+    : s.kind === 'text' ? `<div class="srth txt" style="background:${esc(s.bg || '#1e3a8a')}">${esc((s.text || '').slice(0, 60))}</div>`
+      : s.kind === 'video' ? `<div class="srth"><video src="${esc(s.url)}#t=0.5" muted playsinline preload="metadata"></video><i>${I('play')}</i></div>` : `<div class="srth"><img src="${esc(s.url)}" loading="lazy" alt=""></div>`;
+  return `<div class="sref" data-story="${esc(s.id)}" data-owner="${esc(s.owner)}"><div class="srl">${who}</div>${th}</div>`;
 }
 function linkPrev(p) { return `<a class="lp" href="${esc(p.url)}" target="_blank" rel="noopener">${p.image ? `<img src="${esc(p.image)}" loading="lazy" alt="">` : ''}<div><b>${esc(p.title)}</b>${esc((p.description || '').slice(0, 120))}<div style="opacity:.6;margin-top:2px">${esc(p.site || '')}</div></div></a>`; }
 function voiceHTML(m) {
@@ -906,6 +940,12 @@ function pollHTML(m) {
 /* ---------- mesaj etkileşimi ---------- */
 function wireMsg(el, m) {
   const b = el.querySelector('.b');
+  el.querySelector('.sref')?.addEventListener('click', e => {
+    e.stopPropagation(); const r = e.currentTarget; const sid = r.dataset.story, ow = r.dataset.owner;
+    const list = (S.stories || []).filter(s => s.user_id === ow);
+    if (!list.some(s => s.id === sid)) return toast('Bu hikâye artık yok (24 saat doldu ya da silindi)');
+    hkExtras.viewStories(ow, { [ow]: list }, null, sid);
+  });
   el.querySelector('.more').onclick = e => { e.stopPropagation(); msgMenu(m, e.currentTarget); };
   b.addEventListener('contextmenu', e => { e.preventDefault(); msgMenu(m, e); });
   el.querySelector('[data-av]')?.addEventListener('click', () => profileSheet(m.sender));
@@ -1048,7 +1088,7 @@ async function deleteAll(m, asAdmin) {
   if (!await ask('Herkesten silinsin mi?', 'Bu mesaj herkesin ekranından silinecek.', 'Herkesten sil', true)) return;
   if (asAdmin) { const { error } = await sb.rpc('admin_delete_message', { p_id: m.id }); if (error) return errT(error); m.deleted = true; m.body = null; m.file_url = null; refreshMsg(m.id); renderList(); return; }
   const { data, error } = await sb.rpc('delete_for_all', { p_id: m.id }); if (error) return errT(error);
-  if (data) sb.storage.from('media').remove([data]).then(() => { });
+  if (data) rmMedia(data);
   m.deleted = true; m.body = null; m.file_url = null; refreshMsg(m.id); renderList();
 }
 async function openOnce(m) {
@@ -1146,6 +1186,7 @@ function setupMsgScroll() {
     if (box.scrollTop < 200 && !busy && !S.full.has(S.cur)) { busy = true; await loadOlder(S.cur); busy = false; }
     const far = box.scrollHeight - box.scrollTop - box.clientHeight > 300;
     if (!far) $('#toBottom')?.remove(); else if (!$('#toBottom')) showToBottom(0);
+    clearTimeout(box._sp); box._sp = setTimeout(() => savePos(box), 150);
   }, { passive: true });
 }
 function showToBottom(n) {
@@ -1302,21 +1343,41 @@ function ensurePreviews() {
 setInterval(() => { if (S.cur) ensurePreviews(); }, 4000);
 
 /* ---------- dosya yükleme ---------- */
-async function upload(file, name) {
-  if (file.size > MAXFILE) throw new Error(`Dosya çok büyük (${fmtSize(file.size)}). Ücretsiz sürümde sınır 50 MB.`);
+/* Büyük dosyalar 45 MB'lık parçalar hâlinde yüklenir. file_path "yol#parçaSayısı" olur; adres, service worker'ın parçaları
+   birleştirip (ileri sarma / Range dahil) tek dosya gibi sunduğu ./big/... adresidir. */
+const partsOf = p => { const m = /^(.*)#(\d+)$/.exec(p || ''); return m ? Array.from({ length: +m[2] }, (_, i) => `${m[1]}.${String(i).padStart(3, '0')}`) : [p]; };
+function rmMedia(p) { if (!p) return; return sb.storage.from('media').remove(partsOf(p)).then(() => { }, () => { }); }
+async function upload(file, name, onP) {
   const ext = (name || file.name || '').split('.').pop().replace(/[^a-z0-9]/gi, '').slice(0, 6) || (file.type.split('/')[1] || 'bin').split(';')[0];
   const path = `${S.me.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  const { error } = await sb.storage.from('media').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false });
-  if (error) throw error;
-  return { path, url: sb.storage.from('media').getPublicUrl(path).data.publicUrl };
+  const ct = file.type || 'application/octet-stream';
+  if (file.size <= PART) {
+    const { error } = await sb.storage.from('media').upload(path, file, { contentType: ct, upsert: false });
+    if (error) throw error;
+    return { path, url: sb.storage.from('media').getPublicUrl(path).data.publicUrl };
+  }
+  if (!navigator.serviceWorker?.controller) throw new Error('Büyük dosya için sayfayı bir kere yenileyip tekrar dene');
+  const n = Math.ceil(file.size / PART), done = [];
+  try {
+    for (let i = 0; i < n; i++) {
+      const pp = `${path}.${String(i).padStart(3, '0')}`;
+      let err;
+      for (let t = 0; t < 3; t++) { ({ error: err } = await sb.storage.from('media').upload(pp, file.slice(i * PART, Math.min(file.size, (i + 1) * PART)), { contentType: 'application/octet-stream', upsert: true })); if (!err) break; await new Promise(r => setTimeout(r, 1500 * (t + 1))); }
+      if (err) throw err;
+      done.push(pp); onP?.((i + 1) / n);
+    }
+  } catch (e) { sb.storage.from('media').remove(done); throw e; }
+  const q = new URLSearchParams({ n, s: file.size, ps: PART, t: ct });
+  return { path: `${path}#${n}`, url: new URL(`big/${path}?${q}`, location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '')).href };
 }
 function kindOf(f) { const t = f.type || ''; if (t === 'image/gif') return 'gif'; if (t.startsWith('image/')) return 'image'; if (t.startsWith('video/')) return 'video'; if (t.startsWith('audio/')) return 'audio'; return 'file'; }
 async function sendFile(file, opts = {}) {
   const chat = opts.chat || S.cur; const kind = opts.kind || kindOf(file);
-  const tmp = { id: uid(), chat, sender: S.me.id, kind: 'text', body: `⏫ ${file.name || kind} yükleniyor… (${fmtSize(file.size)})`, created_at: new Date().toISOString(), _pending: true };
+  const lbl = `${file.name || kind} yükleniyor… (${fmtSize(file.size)})`;
+  const tmp = { id: uid(), chat, sender: S.me.id, kind: 'text', body: `⏫ ${lbl}`, created_at: new Date().toISOString(), _pending: true };
   addMsg(tmp); if (chat === S.cur) appendMsg(tmp);
   try {
-    const { path, url } = await upload(file, file.name);
+    const { path, url } = await upload(file, file.name, p => { tmp.body = `⏫ ${lbl} %${Math.round(p * 100)}`; refreshMsg(tmp.id); });
     removeMsg(tmp.id);
     return await sendMsg({ kind: kind === 'gif' ? 'gif' : kind, file_url: url, file_path: path, file_name: file.name || null, file_size: file.size, mime: file.type, body: opts.caption || null, view_once: !!opts.once, meta: opts.meta || null }, chat);
   } catch (e) { removeMsg(tmp.id); errT(e); }
@@ -1716,6 +1777,35 @@ async function backup(c) {
 }
 
 /* ---------- YÖNETİCİ ---------- */
+async function keysPanel() {
+  const { data: st, error } = await sb.rpc('admin_secret_status'); if (error) return errT(error);
+  const s = st || {};
+  const f = (k, label, ph, help) => `<label class="keyf"><span>${label} ${s[k] ? '<em class="okline">kayıtlı</em>' : '<em class="kno">yok</em>'}</span><input data-k="${k}" placeholder="${s[k] ? '•••••••• (değiştirmek için yaz)' : ph}" autocomplete="off" spellcheck="false"><small>${help}</small></label>`;
+  const body = h(`<div class="keys">
+    <div class="sec">${I('reels')} YouTube (Reels → Keşfet)</div>
+    ${f('yt_key', 'YouTube API anahtarı', 'AIza…', 'Google Cloud → YouTube Data API v3 → Kimlik bilgileri → API anahtarı. Ücretsiz, günde ~100 arama.')}
+    <div class="sec">${I('phone')} Arama sunucusu (TURN)</div>
+    <small style="color:var(--ink2)">Mobil veri ile ev interneti arasında görüntülü/sesli aramaların bağlanması için. Cloudflare ücretsiz (ayda 1000 GB).</small>
+    ${f('cf_turn_id', 'Cloudflare TURN Token ID', 'ör. 1a2b3c…', 'Cloudflare → Realtime → TURN Server → Create → "Turn Token ID"')}
+    ${f('cf_turn_token', 'Cloudflare API Token', 'ör. 9f8e7d…', 'Aynı ekrandaki "API Token"')}
+    ${f('metered_url', 'veya Metered adresi (isteğe bağlı)', 'https://…metered.live/api/v1/turn/credentials?apiKey=…', 'Metered.ca kullanırsan tam adresi yapıştır.')}
+    <div data-res style="font-size:13px"></div>
+  </div>`);
+  const ov = sheet('Bağlantı anahtarları', body, { foot: '<button class="btn ghost" data-t>Test et</button><button class="btn" data-s>Kaydet</button>' });
+  ov.el.querySelector('[data-s]').onclick = async () => {
+    const ins = $$('[data-k]', body).filter(i => i.value.trim());
+    for (const i of ins) { const { error } = await sb.rpc('admin_set_secret', { p_k: i.dataset.k, p_v: i.value.trim() }); if (error) return errT(error); }
+    toast(ins.length ? 'Kaydedildi' : 'Değişiklik yok'); ov.close();
+  };
+  ov.el.querySelector('[data-t]').onclick = async () => {
+    const r = body.querySelector('[data-res]'); r.innerHTML = '<span class="spin"></span> Deneniyor…';
+    const [y, t] = await Promise.all([sb.functions.invoke('yt', { body: { topic: 0 } }), sb.functions.invoke('turn', { body: {} })]);
+    const yd = y.data || {}, td = t.data || {};
+    const yt = yd.items ? `<span class="okline">YouTube çalışıyor (${yd.items.length} video)</span>` : yd.error === 'no_key' ? '<span class="kno">YouTube anahtarı yok</span>' : `<span class="warnline">YouTube hatası: ${esc(yd.reason || yd.error || y.error?.message || '?')} ${esc(yd.message || '')}</span>`;
+    const tn = td.iceServers?.length ? `<span class="okline">Arama sunucusu çalışıyor</span>` : td.configured ? `<span class="warnline">Arama sunucusu hatası: ${esc((td.errors || []).join(', '))}</span>` : '<span class="kno">Arama sunucusu ayarlanmadı (yalnızca ücretsiz yedek kullanılıyor)</span>';
+    r.innerHTML = yt + '<br>' + tn;
+  };
+}
 async function adminPanel() {
   const [{ data: st }, { data: rs }] = await Promise.all([sb.rpc('admin_stats'), sb.rpc('list_resets')]);
   const s = st || {}; const top = (s.top || []).slice(0, 5);
@@ -1724,6 +1814,7 @@ async function adminPanel() {
     <div style="height:8px;background:var(--panel2);border-radius:6px;overflow:hidden"><div style="height:100%;width:${Math.min(100, (s.storage || 0) / 1073741824 * 100)}%;background:var(--accg)"></div></div>
     <div class="sec">En aktifler</div>${top.map((t, i) => `<div class="row">${['🥇', '🥈', '🥉', '4.', '5.'][i]} ${avHTML(S.prof.get(t.sender), 's')}<div class="mid"><div class="nm">${esc(pname(t.sender))}</div></div><b>${t.n}</b></div>`).join('')}
     <div id="admAppr"></div>
+    <button class="btn ghost" id="admKeys">${I('key')} Bağlantı anahtarları (YouTube, arama sunucusu)</button>
     <label class="chk"><input type="checkbox" id="admReq"> 🛡️ Yeni kayıtlar benim onayımı beklesin</label>
     <div class="sec">Şifre sıfırlama istekleri (${(rs || []).length})</div>
     ${(rs || []).map(r => `<div class="row" data-r="${r.id}"><div class="mid"><div class="nm">@${esc(r.username)}</div><div class="pv">${esc(r.note || '')} · ${fmtFull(r.created_at)}</div></div><button class="btn sm" data-ok>Onayla</button><button class="btn sm ghost" data-no>Reddet</button></div>`).join('') || '<div style="color:var(--ink3);font-size:13px">Bekleyen istek yok</div>'}
@@ -1738,6 +1829,7 @@ async function adminPanel() {
   });
   body.querySelector('[data-pw]').onclick = () => { ov.close(); changePw(); };
   hkSocial.approvals(body.querySelector('#admAppr'));
+  body.querySelector('#admKeys').onclick = () => keysPanel();
   sb.from('app_config').select('value').eq('key', 'require_approval').maybeSingle().then(({ data }) => { const c = body.querySelector('#admReq'); c.checked = data ? data.value !== false : true; c.onchange = async () => { const { error } = await sb.rpc('set_config_value', { p_key: 'require_approval', p_value: c.checked }); if (error) return errT(error); toast(c.checked ? 'Yeni kayıtlar onay bekleyecek' : 'Yeni kayıtlar doğrudan girebilecek'); }; });
   const { data: all } = await sb.from('profiles').select('*').order('name');
   (all || []).forEach(p => S.prof.set(p.id, p));
@@ -1875,7 +1967,7 @@ sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT' && booted) location.
 setInterval(() => { // kaybolan mesajları ekrandan da kaldır
   const now = new Date().toISOString(); for (const m of [...S.byId.values()]) if (m.expires_at && m.expires_at < now) removeMsg(m.id);
 }, 30000);
-window.HK = { S, sb, $, $$, h, esc, I, D, W, appEl, sheet, overlay, ask, prompt2, toast, errT, avHTML, pname, chatName, chatAvatar, members, sendMsg, sendFile, upload, handleFiles, fmtDur, fmtT, fmtFull, fmtSize, vib, beep, trackMe, isDM, dmId, openChat, renderList, renderCallBanner, menuAt, canPost, previewOf, pickFile, notify, visibleMsgs, mentionsMe, isMuted, togglePicker, renderStories, renderMsgs, refreshMsg, loadOlder, pip, floatState, colorOf, initials, lastSeenTxt, actx, speak, chatSet, isChatAdmin, pttSend, unreadOf, lastMsg, logoSVG, goBack, isMobile, groupCreate, lightbox, gallery, toggleBlock, adminUser, fmtText, upload: (f, n) => upload(f, n), closeChat };
+window.HK = { keysPanel, rmMedia, S, sb, $, $$, h, esc, I, D, W, appEl, sheet, overlay, ask, prompt2, toast, errT, avHTML, pname, chatName, chatAvatar, members, sendMsg, sendFile, upload, handleFiles, fmtDur, fmtT, fmtFull, fmtSize, vib, beep, trackMe, isDM, dmId, openChat, renderList, renderCallBanner, menuAt, canPost, previewOf, pickFile, notify, visibleMsgs, mentionsMe, isMuted, togglePicker, renderStories, renderMsgs, refreshMsg, loadOlder, pip, floatState, colorOf, initials, lastSeenTxt, actx, speak, chatSet, isChatAdmin, pttSend, unreadOf, lastMsg, logoSVG, goBack, isMobile, groupCreate, lightbox, gallery, toggleBlock, adminUser, fmtText, upload: (f, n, p) => upload(f, n, p), closeChat };
 window.addEventListener('DOMContentLoaded', start);
 (function earlyTheme() { // açılış ekranı temaya uygun gelsin
   try { const p = JSON.parse(localStorage.getItem('hk-prefs') || '{}'); if (p.accent === 'emerald' || p.accent === 'graphite') document.body.classList.add('th-' + p.accent); if (p.theme === 'light') document.body.classList.add('light'); } catch (e) { }

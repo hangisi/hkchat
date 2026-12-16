@@ -641,7 +641,7 @@ function watchTabPages() {
       if (pendingTab && ((pendingTab === 'reels' && n.id === 'reels') || (pendingTab !== 'reels' && n.classList.contains('ov')))) { n.classList.add('tabpage'); n.dataset.tab = pendingTab; pendingTab = null; }
       else if (goneTab && n.classList.contains('ov')) { ret = goneTab; retEl = n; }
     }
-    if (retEl && !retEl.isConnected) { const t = ret; ret = retEl = null; if (!S.cur && !$$('.ov').length && isMobile()) setTimeout(() => { if (!S.cur && !$$('.ov').length) $(`#tabbar [data-tab="${t}"]`)?.click(); }, 50); }
+    if (retEl && !retEl.isConnected) { const t = ret; ret = retEl = null; if (!S.cur && !$$('.ov').length) setTimeout(() => { if (!S.cur && !$$('.ov').length) $(`#tabbar [data-tab="${t}"]`)?.click(); }, 50); }
     updTab();
   }).observe(appEl, { childList: true });
 }
@@ -657,7 +657,7 @@ function updTab() {
   $$('[data-tab]', bar).forEach(b => b.classList.toggle('on', b.dataset.tab === act));
   const n = S.unreadTotal || 0; const bn = bar.querySelector('.tbn'); if (bn) { bn.classList.toggle('hide', !n); bn.textContent = n > 99 ? '99+' : n; }
 }
-on('list', updTab); on('open', updTab); on('home', updTab);
+on('list', updTab); on('open', () => { if (tabPage()) closeTabPages(); updTab(); }); on('home', updTab);
 /* ---------- KABUK ---------- */
 function renderShell() {
   appEl.classList.remove('booting');
@@ -695,7 +695,7 @@ function renderShell() {
     vib(8); const t = b.dataset.tab;
     const cur = tabPage(); if (cur && cur.dataset.tab === t) return;
     closeTabPages();
-    if (isMobile() && ['reels', 'me', 'theme'].includes(t)) pendingTab = t;
+    if (!D().body.classList.contains('inpage-win') && ['reels', 'me', 'theme'].includes(t)) pendingTab = t;
     if (t === 'home') openHome();
     else if (t === 'chats') { if (S.cur || S.view === 'home') { if (isMobile()) { S.view = null; closeChat(); } else openHome(true); } $('#list')?.scrollTo({ top: 0, behavior: 'smooth' }); }
     else if (t === 'reels') hkReels.open();

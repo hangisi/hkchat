@@ -1,0 +1,16 @@
+{
+  "name": "HK Ekip Portalı",
+  "short_name": "HK Ekip",
+  "description": "Hayır Kapısı ekibinin hazır mesaj, komut ve bağış hesaplama alanı.",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b4446",
+  "theme_color": "#0b4446",
+  "icons": [
+    { "src": "logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

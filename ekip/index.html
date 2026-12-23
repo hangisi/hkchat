@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>HK Ekip Portalı</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Hayır Kapısı ekibinin hazır mesaj, komut ve bağış hesaplama alanı.">
+<meta name="theme-color" content="#0b4446">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600&family=Onest:wght@400;500;600&family=Amiri+Quran&display=swap">
+<link rel="stylesheet" href="stil.css">
+<script>/* Tema ilk boyamadan önce kurulur; açılış, oturumda bir kez ve yalnız ana sayfada oynar */
+try{const o=k=>JSON.parse(localStorage.getItem('hkp:'+k)),t=o('tema'),d=document.documentElement.dataset;if(t&&t!=='sistem')d.tema=t
+if(o('acilis')!==false&&!sessionStorage.getItem('hkp:acildi')&&/^(#ana)?$/.test(location.hash)&&!matchMedia('(prefers-reduced-motion:reduce)').matches)d.acilis=''
+sessionStorage.setItem('hkp:acildi','1')}catch(e){}</script>
+</head>
+<body>
+<svg class="acilis" id="acilis" viewBox="-44 -15 600 600" aria-hidden="true">
+  <path class="ac-zemin" fill-rule="evenodd" d="M-4000-4000H4500V4500H-4000zM188 377V255q0-19 14-32l54-52 54 52q14 13 14 32v122z"/>
+  <path class="ac-isik" d="M188 377V255q0-19 14-32l54-52 54 52q14 13 14 32v122z"/>
+  <g fill="none" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" stroke="var(--k1)" d="M226 377H112V221Q112 198 130 180L256 59l126 121q18 18 18 41v156H286"/><path pathLength="1" stroke="var(--k2)" d="M150 375V230q0-17 13-30l66-64M256 110l94 91q12 12 12 29v147"/><path pathLength="1" stroke="var(--k3)" d="M188 377V255q0-19 14-32l54-52 54 52q14 13 14 32v122"/></g>
+  <circle class="ac-nokta" cx="256" cy="285" r="14" fill="var(--pirinc)"/>
+</svg>
+<a class="atla" href="#icerik">İçeriğe geç</a>
+
+<aside class="yan" id="yan" aria-label="Bölümler">
+  <a class="marka" href="#ana">
+    <svg viewBox="96 40 320 354" aria-hidden="true"><use href="#kapi-isaret"/></svg>
+    <span><b>Hayır Kapısı</b><small>Ekip portalı</small></span>
+  </a>
+  <nav id="nav"></nav>
+  <div class="yan-alt">
+    <div class="kisa" role="group" aria-label="Bağlantılar"></div>
+    <fieldset class="tema"><legend>Görünüm</legend><div id="temalar"></div></fieldset>
+  </div>
+</aside>
+
+<div class="govde">
+  <header class="ust" id="ust">
+    <a class="marka kucuk" href="#ana" aria-label="Ana sayfa"><svg viewBox="96 40 320 354" aria-hidden="true"><use href="#kapi-isaret"/></svg><b>Hayır Kapısı</b></a>
+    <button class="ust-ara" id="araAc" type="button"><svg class="ik"><use href="#i-ara"/></svg><span>Mesaj, komut, bağış ara</span><kbd>Ctrl K</kbd></button>
+    <a class="ust-vakit" href="#namaz" id="ustVakit"></a>
+  </header>
+  <main id="icerik" tabindex="-1"></main>
+</div>
+
+<nav class="alt" id="alt" aria-label="Hızlı bölümler"></nav>
+
+<dialog id="araPencere" class="pencere ara-pencere" aria-label="Portalda ara">
+  <div class="ara-kutu"><svg class="ik"><use href="#i-ara"/></svg><input id="araGiris" type="search" placeholder="Mesaj, komut, bağış ya da proje ara" autocomplete="off" aria-label="Portalda ara"><button type="button" class="simge" data-kapat aria-label="Aramayı kapat"><svg class="ik"><use href="#i-kapat"/></svg></button></div>
+  <div class="sonuclar" id="araSonuc"></div>
+</dialog>
+<dialog id="projePencere" class="pencere" aria-label="Proje"></dialog>
+<dialog id="menuPencere" class="pencere menu-pencere" aria-label="Menü"></dialog>
+<div class="bildirim" id="bildirim" role="status" aria-live="polite"></div>
+<audio id="radyo" preload="none"></audio>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <g id="kapi-isaret" fill="none" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="var(--k1)" d="M226 377H112V221Q112 198 130 180L256 59l126 121q18 18 18 41v156H286"/>
+    <path stroke="var(--k2)" d="M150 375V230q0-17 13-30l66-64M256 110l94 91q12 12 12 29v147"/>
+    <path stroke="var(--k3)" d="M188 377V255q0-19 14-32l54-52 54 52q14 13 14 32v122"/>
+    <circle cx="256" cy="285" r="7" fill="var(--pirinc)" stroke="var(--pirinc)" stroke-width="14"/>
+  </g>
+</defs><g id="simgeler"></g></svg>
+
+<script src="veri.js"></script>
+<script src="vakit.js"></script>
+<script src="harita.js"></script>
+<script src="yapayzeka.js"></script>
+<script src="isik.js"></script>
+<script src="uygulama.js"></script>
+</body>
+</html>

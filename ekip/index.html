@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>HK Ekip Portalı</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Hayır Kapısı ekibinin hazır mesaj, komut ve bağış hesaplama alanı.">
+<meta name="theme-color" content="#0b4446">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600&family=Onest:wght@400;500;600&family=Amiri+Quran&display=swap">
+<link rel="stylesheet" href="stil.css">
+<script>try{const t=JSON.parse(localStorage.getItem('hkp:tema'));if(t&&t!=='sistem')document.documentElement.dataset.tema=t}catch(e){}</script>
+</head>
+<body>
+<a class="atla" href="#icerik">İçeriğe geç</a>
+
+<aside class="yan" id="yan" aria-label="Bölümler">
+  <a class="marka" href="#ana">
+    <svg viewBox="96 40 320 354" aria-hidden="true"><use href="#kapi-isaret"/></svg>
+    <span><b>Hayır Kapısı</b><small>Ekip portalı</small></span>
+  </a>
+  <nav id="nav"></nav>
+  <div class="yan-alt">
+    <fieldset class="tema"><legend>Görünüm</legend><div id="temalar"></div></fieldset>
+  </div>
+</aside>
+
+<div class="govde">
+  <header class="ust" id="ust">
+    <a class="marka kucuk" href="#ana" aria-label="Ana sayfa"><svg viewBox="96 40 320 354" aria-hidden="true"><use href="#kapi-isaret"/></svg><b>Hayır Kapısı</b></a>
+    <button class="ust-ara" id="araAc" type="button"><svg class="ik"><use href="#i-ara"/></svg><span>Mesaj, komut, bağış ara</span><kbd>Ctrl K</kbd></button>
+    <a class="ust-vakit" href="#namaz" id="ustVakit"></a>
+  </header>
+  <main id="icerik" tabindex="-1"></main>
+</div>
+
+<nav class="alt" id="alt" aria-label="Hızlı bölümler"></nav>
+
+<dialog id="araPencere" class="pencere ara-pencere" aria-label="Portalda ara">
+  <div class="ara-kutu"><svg class="ik"><use href="#i-ara"/></svg><input id="araGiris" type="search" placeholder="Mesaj, komut, bağış ya da proje ara" autocomplete="off" aria-label="Portalda ara"><button type="button" class="simge" data-kapat aria-label="Aramayı kapat"><svg class="ik"><use href="#i-kapat"/></svg></button></div>
+  <div class="sonuclar" id="araSonuc"></div>
+</dialog>
+<dialog id="projePencere" class="pencere" aria-label="Proje"></dialog>
+<dialog id="menuPencere" class="pencere menu-pencere" aria-label="Menü"></dialog>
+<div class="bildirim" id="bildirim" role="status" aria-live="polite"></div>
+<audio id="radyo" preload="none"></audio>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <g id="kapi-isaret" fill="none" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="var(--k1)" d="M226 377H112V221Q112 198 130 180L256 59l126 121q18 18 18 41v156H286"/>
+    <path stroke="var(--k2)" d="M150 375V230q0-17 13-30l66-64M256 110l94 91q12 12 12 29v147"/>
+    <path stroke="var(--k3)" d="M188 377V255q0-19 14-32l54-52 54 52q14 13 14 32v122"/>
+    <circle cx="256" cy="285" r="7" fill="var(--pirinc)" stroke="var(--pirinc)" stroke-width="14"/>
+  </g>
+</defs><g id="simgeler"></g></svg>
+
+<script src="veri.js"></script>
+<script src="vakit.js"></script>
+<script src="harita.js"></script>
+<script src="yapayzeka.js"></script>
+<script src="uygulama.js"></script>
+</body>
+</html>

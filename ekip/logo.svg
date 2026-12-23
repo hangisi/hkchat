@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Hayır Kapısı">
+<rect width="512" height="512" rx="116" fill="#0b4446"/>
+<g fill="none" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 30)">
+<path stroke="#dcf7ef" d="M226 377H112V221Q112 198 130 180L256 59l126 121q18 18 18 41v156H286"/>
+<path stroke="#8fe3d0" d="M150 375V230q0-17 13-30l66-64M256 110l94 91q12 12 12 29v147"/>
+<path stroke="#4fb3a2" d="M188 377V255q0-19 14-32l54-52 54 52q14 13 14 32v122"/>
+</g>
+<circle cx="256" cy="315" r="15" fill="#e3c27a"/>
+</svg>

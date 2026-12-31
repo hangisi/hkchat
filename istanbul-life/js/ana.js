@@ -359,6 +359,7 @@ class Oyun {
   }
   yerlesim(x, z, ad) {
     const B = this.dis.B;
+    if (ad?.yon !== undefined) return this.oy.koy(x, z, ad.yon);
     x = S(x, B.x0 + 30, B.x0 + B.w - 30);
     z = S(z, B.z0 + 30, B.z0 + B.hh - 30);
     const k = B.yakin(x, z, 220, e => B.y.s[e] >= 2 && B.y.s[e] <= 9 && !(B.y.f[e] & 16));
@@ -444,7 +445,7 @@ class Oyun {
     if (y?.stad) this.mekan.stadGiris?.(x, z);
     if (y?.pist) this.mekan.pistGiris?.(x, z);
     await this.bekle(25);
-    if (y && !y.stad && !y.pist) this.bakis(x, z);
+    if (y && !y.stad && !y.pist && y.yon === undefined) this.bakis(x, z);
     this.oy.y = this.dis.zemin(this.oy.x, this.oy.z);
     this.son = performance.now();
     this.yazYukle(null);

@@ -1,11 +1,14 @@
 // Açık alan mekânları: stadyumlar ve antrenman, çalışan şantiyeler, metro girişleri, benzin istasyonları, askerî nizamiye, karakol önü, havalimanı apronu, tren, pist
 import * as T from '../vendor/three/three.module.js';
+import { adimHiz } from './insan.js';
 import { Kurucu, modelMalzeme } from './geo.js';
 import { U } from './malzeme.js';
 import { HavaArac } from './ucak.js';
 import { Tasit } from './filo.js';
 import { oturt } from './fizik.js';
 import { YERLER } from './yerler.js';
+import { ATLAS, atlasKur, atlasYasam } from './atlaspark.js';
+import { platoKur, platoYasam, belediyeKur, belediyeYasam } from './merkez.js';
 const PI = Math.PI,
   R = Math.random,
   sec = a => a[(R() * a.length) | 0],
@@ -35,10 +38,7 @@ const GIRIS = {
   'Atatürk Havalimanı': 'havalimani',
   'Sultanbeyli Metro': 'istasyon',
   'Hasanpaşa Metro': 'istasyon',
-  'Plato AVM': 'avm',
-  'Atlaspark AVM': 'avm',
   'Pendik Viaport': 'avm',
-  'Sultanbeyli Belediyesi': 'resmi',
   'Sultanbeyli Kaymakamlığı': 'resmi',
   'Sultanbeyli Merkez Camii': 'cami',
   "Merkez Kur'an Kursu": 'kuran',
@@ -158,6 +158,14 @@ export class Mekan {
         const [x, z] = this.o.yerXZ(y);
         ek('giris', x, z, 200, y);
       }
+    if (B.ad === 'anadolu') {
+      ek('atlas', ATLAS.x, ATLAS.z, 1500, null);
+      ek('atlasYasam', ATLAS.x, ATLAS.z, 190, null);
+      ek('plato', -395, -188, 1400, null);
+      ek('platoYasam', -395, -170, 170, null);
+      ek('belediye', -545, -385, 1400, null);
+      ek('belediyeYasam', -545, -380, 170, null);
+    }
     this.asker(B, ek);
     this.apron(B, ek);
     const hp = [];
@@ -180,7 +188,7 @@ export class Mekan {
       e.g.traverse(m => {
         if (m.isMesh) {
           m.geometry.dispose();
-          if (m.material !== this.m && m.material.map) m.material.map.dispose();
+          if (m.material !== this.m && !m.material.ortak && m.material.map) m.material.map.dispose();
         }
       });
       e.g = null;
@@ -307,6 +315,24 @@ export class Mekan {
     const w = B.y.w[k.e] / 10 + 1.4,
       s = k.yan > 0 ? 1 : -1;
     return [k.x - k.dz * w * s, k.z + k.dx * w * s, Math.atan2(k.dz * s, -k.dx * s)];
+  }
+  atlas_(e) {
+    atlasKur(this, e);
+  }
+  plato_(e) {
+    platoKur(this, e);
+  }
+  platoYasam_(e) {
+    platoYasam(this, e);
+  }
+  belediye_(e) {
+    belediyeKur(this, e);
+  }
+  belediyeYasam_(e) {
+    belediyeYasam(this, e);
+  }
+  atlasYasam_(e) {
+    atlasYasam(this, e);
   }
   // --- giriş noktaları (metro, terminal, saray, AVM...)
   tabela(e, x, z, ry, ad, zemin = '#12324a', r = '#ffffff') {
@@ -839,7 +865,7 @@ export class Mekan {
             k.x += (dx / d) * s * dt;
             k.z += (dz / d) * s * dt;
             k.yon += Math.atan2(Math.sin(Math.atan2(dx, dz) - k.yon), Math.cos(Math.atan2(dx, dz) - k.yon)) * Math.min(1, dt * 8);
-            k.faz += dt * (s > 2.4 ? 2.1 + s * 1.25 : s * 3.8);
+            k.faz += dt * adimHiz(s);
             k.poz = s > 2.4 ? 'kos' : 'yuru';
           } else {
             k.poz = 'dur';
@@ -1230,7 +1256,7 @@ export class Mekan {
         k.x += (dx / d) * s * dt;
         k.z += (dz / d) * s * dt;
         don(k, x, z, dt);
-        k.faz += dt * (v > 2.6 ? 2.1 + v * 1.25 : v * 3.8);
+        k.faz += dt * adimHiz(v);
         k.poz = v > 2.6 ? 'kos' : 'yuru';
         k.y = y0;
         return false;

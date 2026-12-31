@@ -1,5 +1,6 @@
 // İç mekânlar: gerçekten girilen, dolaşılan, insanların bulunduğu odalar. Her biri açılınca kurulur, çıkınca silinir.
 import { ikili } from './oku.js';
+import { adimHiz } from './insan.js';
 import * as T from '../vendor/three/three.module.js';
 import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../vendor/three/addons/libs/meshopt_decoder.module.js';
@@ -459,7 +460,7 @@ export class Ic {
       it: Dunya.prototype.it,
       isin: Dunya.prototype.isin,
       duvarlar(x, z, r, f) {
-        const d = g.oda.d;
+        const d = g.oda?.d || [];
         for (let i = 0; i < d.length; i += 7)
           if (Math.min(d[i], d[i + 2]) < x + r && Math.max(d[i], d[i + 2]) > x - r && Math.min(d[i + 1], d[i + 3]) < z + r && Math.max(d[i + 1], d[i + 3]) > z - r)
             f(d, i);
@@ -663,6 +664,6 @@ export class Ic {
     d -= Math.round(d / 6.2832) * 6.2832;
     k.yon += d * Math.min(1, dt * 8);
     k.poz = k.yp || 'yuru';
-    k.faz += dt * v * 3.7;
+    k.faz += dt * adimHiz(v);
   }
 }

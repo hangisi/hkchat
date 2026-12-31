@@ -37,7 +37,8 @@ Bölgeler (`data/`): `anadolu` (Sultanbeyli, Pendik, Kartal, Maltepe, Sabiha Gö
 ## Gerçek olan, tasarlanmış olan, eksik olan
 
 - **Gerçek veri:** yol ağı, bina tabanı ve yüksekliği, arazi, dükkân ve kurum adları, duraklar, istasyonlar, havalimanı pistleri.
-- **Tasarlanmış:** bina cepheleri, iç mekân planları, insanlar, araç modelleri. Hiçbiri fotoğraftan birebir kopya değildir. Resmî arma, kulüp ve marka logosu kullanılmaz; yalnız yazılı tabela vardır. Futbolcular gerçek kişilere benzetilmemiştir.
+- **Fotoğraftan kurulmuş:** Atlaspark AVM, Plato AVM ve Sultanbeyli Belediyesi (`js/atlaspark.js`, `js/merkez.js`; ortak araçlar `js/cephe.js`). Cepheler kullanıcının fotoğraflarına ve haritadaki taban izine göre ölçülmüştür; fotoğrafta görünmeyen yüzler, çatılar ve iç mekânlar tasarımdır.
+- **Tasarlanmış:** diğer bina cepheleri, iç mekân planları, insanlar, araç modelleri. Hiçbiri fotoğraftan birebir kopya değildir. Resmî arma, kulüp ve marka logosu kullanılmaz; yalnız yazılı tabela vardır. Futbolcular gerçek kişilere benzetilmemiştir.
 - **Eksik:** metrobüs, bölgeler arası kesintisiz yol, ateşli silah, araç kapısı açılması, çok oyunculu mod.
 
 ## Testler

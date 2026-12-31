@@ -19,7 +19,8 @@ export const TIPLER = [
   'jandarma',
   'asker',
   'ozelharekat',
-  'futbolcu'
+  'futbolcu',
+  'koruma'
 ];
 export const KADIN = new Set(['kadin1', 'kadin2', 'kadin3', 'teyze']);
 const MX = 160,
@@ -45,7 +46,7 @@ const bac = (E, y, ux, uz, dx, ax = 0) => {
   const i = y === 'l' ? 1 : -1;
   s(E, 'thigh_' + y, ux, 0, uz * i);
   s(E, 'calf_' + y, dx);
-  s(E, 'foot_' + y, ax);
+  s(E, 'foot_' + y, ax, 0, -uz * i); // taban yere düz bassın
 };
 export const POZ = {
   dur(E, P, t, f) {
@@ -54,26 +55,23 @@ export const POZ = {
     s(E, 'spine_03', n);
     s(E, 'neck_01', -0.02, sin(t * 0.37 + f) * 0.22);
     s(E, 'head', 0.02, sin(t * 0.37 + f) * 0.16);
-    kol(E, 'l', 0.03, 0.09, -0.16);
-    kol(E, 'r', 0.02, 0.09, -0.2);
-    bac(E, 'l', -0.01, 0.05, 0.03);
-    bac(E, 'r', 0.03, 0.05, 0.02);
-    s(E, 'pelvis', 0, sin(t * 0.23 + f) * 0.06);
+    kol(E, 'l', 0.03, -0.01, -0.2);
+    kol(E, 'r', 0.02, -0.01, -0.24);
+    bac(E, 'l', -0.01, -0.045, 0.03, -0.02);
+    bac(E, 'r', 0.02, -0.045, 0.03, -0.05);
+    s(E, 'pelvis', 0, sin(t * 0.23 + f) * 0.04);
   },
-  yuru(E, P, t, f, a) {
-    yuruy(E, a, 0.46, 0.62, 0.42, 0.05);
-    P[1] = -0.012 + abs2(a) * 0.02;
+  yuru(E, P, t, f, a, k) {
+    yuruy(E, P, a, k?.hiz ? adimGen(k.hiz) : 1, false, 1, 0.045);
   },
   kos(E, P, t, f, a) {
-    yuruy(E, a, 0.85, 1.45, 0.8, 0.16);
-    kol(E, 'l', 0.75 * cos(a) + 0.1, 0.14, -1.35);
-    kol(E, 'r', -0.75 * cos(a) + 0.1, 0.14, -1.35);
-    P[1] = -0.03 + abs2(a) * 0.07;
+    yuruy(E, P, a, 1, true, 1, 0.2);
   },
   sessiz(E, P, t, f, a) {
-    yuruy(E, a, 0.5, 0.9, 0.2, 0.3);
+    yuruy(E, P, a, 0.8, false, 0.4, 0.3);
     bac(E, 'l', -0.75 - 0.45 * sin(a), 0.06, 1.15, -0.3);
     bac(E, 'r', -0.75 + 0.45 * sin(a), 0.06, 1.15, -0.3);
+    P[1] = 0;
     s(E, 'spine_01', 0.35);
     s(E, 'neck_01', -0.3);
   },
@@ -131,6 +129,24 @@ export const POZ = {
     POZ.dur(E, P, t, f);
     kol(E, 'r', -0.62, 0.32, -2.25, 0.25);
     s(E, 'head', 0.04, -0.1, -0.1);
+  },
+  // telsizle konuşur; arada indirip çevreyi izler
+  telsiz(E, P, t, f) {
+    POZ.dur(E, P, t, f);
+    const u = Math.min(1, Math.max(0, 1.4 * sin(t * 0.45 + f) + 0.4));
+    kol(E, 'r', 0.02 - 0.86 * u, -0.01 + 0.1 * u, -0.24 - 1.9 * u, -0.42 * u);
+    kol(E, 'l', 0.02, -0.01, -0.3);
+    s(E, 'head', 0.03 + 0.05 * u, sin(t * 0.4 + f) * 0.4 * (1 - u));
+  },
+  // eller önde kavuşturulmuş koruma duruşu
+  koruma(E, P, t, f) {
+    POZ.dur(E, P, t * 0.5, f);
+    kol(E, 'l', -0.2, -0.02, -0.52, -0.62, 0);
+    kol(E, 'r', -0.18, -0.02, -0.52, -0.6, 0);
+    bac(E, 'l', 0, 0.01, 0.02);
+    bac(E, 'r', 0, 0.01, 0.02);
+    const b = sin(t * 0.33 + f);
+    s(E, 'head', 0.02, b * Math.abs(b) * 0.6);
   },
   mesaj(E, P, t, f) {
     POZ.dur(E, P, t, f);
@@ -228,13 +244,13 @@ export const POZ = {
     s(E, 'head', -0.1 + 0.1 * b);
   },
   tasi(E, P, t, f, a) {
-    yuruy(E, a, 0.4, 0.55, 0, 0.04);
+    yuruy(E, P, a, 0.85, false, 0, 0.04);
     kol(E, 'l', -0.62, 0.06, -1.0, 0, -0.1);
     kol(E, 'r', -0.62, 0.06, -1.0, 0, -0.1);
     s(E, 'spine_01', -0.1);
   },
   elarabasi(E, P, t, f, a) {
-    yuruy(E, a, 0.42, 0.6, 0, 0.22);
+    yuruy(E, P, a, 0.9, false, 0, 0.22);
     kol(E, 'l', 0.12, 0.12, -0.28);
     kol(E, 'r', 0.12, 0.12, -0.28);
   },
@@ -350,25 +366,70 @@ function gard(E) {
   kol(E, 'r', -0.7, 0.1, -1.9);
   s(E, 'head', 0.08);
 }
-function yuruy(E, a, adim, diz, sal, ig) {
-  for (const [y, f] of [
-    ['l', a],
-    ['r', a + PI]
+// Yürüyüş çözümlemesi eğrileri (derece): çevrimin onda birlerinde kalça, diz ve bilek açısı; 0 = topuğun yere değdiği an
+const DR = PI / 180,
+  YUR = [
+    [30, 25, 16, 6, -4, -10, -3, 14, 27, 32],
+    [6, 16, 17, 11, 7, 11, 36, 60, 46, 17],
+    [0, -5, 3, 8, 11, 6, -15, -7, 1, 2]
+  ],
+  KOS = [
+    [40, 30, 13, -5, -17, -13, 10, 38, 54, 50],
+    [20, 38, 38, 26, 20, 50, 92, 102, 70, 32],
+    [6, 18, 22, 6, -18, -20, -8, 0, 5, 7]
+  ];
+// çevrimsel Catmull-Rom ara değeri
+const egri = (d, p) => {
+  const x = (p - Math.floor(p)) * 10,
+    i = x | 0,
+    t = x - i,
+    a = d[(i + 9) % 10],
+    b = d[i % 10],
+    c = d[(i + 1) % 10],
+    e = d[(i + 2) % 10];
+  return (b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - e + t * (3 * (b - c) + e - a)))) * DR;
+};
+const DB = 2 * PI,
+  UB = 0.43,
+  BB = 0.42;
+// a: adım fazı (2π = iki adım); g: adım genliği; ko: koşu; P[1] basan ayağı yere oturtur
+function yuruy(E, P, a, g = 1, ko = false, kolSal = 1, eg = 0) {
+  const C = ko ? KOS : YUR,
+    p0 = a / DB;
+  let dip = 1e9;
+  for (const [y, p] of [
+    ['l', p0],
+    ['r', p0 + 0.5]
   ]) {
-    const u = sin(f),
-      g = cos(f);
-    bac(E, y, -adim * u - 0.04, 0.03, Math.max(0.06, diz * Math.max(0, g) ** 1.3 + 0.08 + (u < 0 ? -0.1 * u : 0)), 0.12 * u - 0.1 * Math.max(0, g));
+    const h = egri(C[0], p) * g,
+      d = egri(C[1], p) * (0.4 + 0.6 * g),
+      b = egri(C[2], p) * g;
+    bac(E, y, -h, -0.075, Math.max(0.03, d), -b);
+    const w = h - d + b, // tabanın yatayla açısı (+ uç yukarı)
+      m = -(UB * cos(h) + BB * cos(h - d));
+    dip = Math.min(dip, m - 0.075 * cos(w) - 0.06 * sin(w), m - 0.075 * cos(w) + 0.13 * sin(w));
   }
-  s(E, 'spine_01', ig * 0.6, -0.07 * sin(a));
-  s(E, 'spine_02', ig * 0.4, 0.06 * sin(a));
-  s(E, 'spine_03', 0, 0.08 * sin(a));
-  s(E, 'pelvis', 0, 0.08 * sin(a), 0.03 * cos(a));
-  s(E, 'neck_01', -ig * 0.5);
-  if (sal) {
-    kol(E, 'l', sal * sin(a) + 0.02, 0.09, -0.22 - 0.15 * Math.max(0, -sin(a)));
-    kol(E, 'r', -sal * sin(a) + 0.02, 0.09, -0.22 - 0.15 * Math.max(0, sin(a)));
-  }
+  const bas = -(UB + BB + 0.075) - dip; // basan ayak tam yerde
+  P[1] = ko ? Math.max(bas, -0.055 - 0.04 * cos(2 * DB * (p0 - 0.17))) : bas;
+  const c = cos(a - 0.35), // sol bacak öndeyken +1
+    k = ko ? 0.12 : 0.06 * g;
+  s(E, 'pelvis', 0, -k * c, (ko ? 0.035 : 0.03) * sin(a));
+  s(E, 'spine_01', eg * 0.6, k * 0.8 * c, -0.02 * sin(a));
+  s(E, 'spine_02', eg * 0.4, k * 0.7 * c);
+  s(E, 'spine_03', 0, k * 0.5 * c);
+  s(E, 'neck_01', -eg * 0.55, -k * 0.6 * c);
+  s(E, 'head', -eg * 0.35, -k * 0.4 * c);
+  if (kolSal)
+    for (const [y, q] of [
+      ['l', c],
+      ['r', -c]
+    ])
+      if (ko) kol(E, y, 0.12 + 0.68 * q, 0.1, -1.62 + 0.28 * q, 0, -0.22);
+      else kol(E, y, 0.04 + 0.4 * g * kolSal * q, -0.02, -0.2 - 0.16 * Math.max(0, -q) * g);
 }
+// saniyedeki faz artışı: ayak yerde kaymasın diye adım boyuyla bağlı
+export const adimGen = v => Math.min(1.22, Math.max(0.62, 0.45 + v * 0.38));
+export const adimHiz = v => (v > 2.6 ? (DB * v) / (1.5 + v * 0.33) : (DB * v) / (1.32 * adimGen(v)));
 
 export class Kisi {
   constructor(tip) {
@@ -658,6 +719,46 @@ export class Insanlar {
             K.mal('#8fc7ff', 0.3, 0, 0.9).kutu(0.0065, -0.09, 0.03, 0.001, 0.13, 0.066);
           })
         ],
+        // yakın koruma: şeffaf kablolu kulaklık, gözlük, el telsizi, yaka rozeti
+        kulaklik: [
+          'head',
+          G(K => {
+            K.mal('#e9dccb', 0.4).kure(-0.078, 0.062, 0.012, 0.011, 0.013, 0.011, 10, 8);
+            K.mal('#14161a', 0.4).kutu(-0.083, 0.07, -0.008, 0.01, 0.03, 0.014, 0.004);
+            K.mal('#d8dde0', 0.25, 0.1);
+            let a = [-0.082, 0.056, -0.012];
+            for (let i = 1; i <= 26; i++) {
+              const t = i / 26,
+                b = [-0.082 + 0.018 * t + Math.cos(i * 2.1) * 0.004, 0.056 - 0.135 * t, -0.012 - 0.052 * t + Math.sin(i * 2.1) * 0.004];
+              K.boru(a, b, 0.0022, 0.0022, 5);
+              a = b;
+            }
+          })
+        ],
+        gozluk: [
+          'head',
+          G(K => {
+            K.mal('#07080a', 0.06, 0.5);
+            for (const x of [-0.033, 0.033]) K.kutu(x, 0.052, 0.112, 0.056, 0.038, 0.01, 0.004);
+            K.kutu(0, 0.062, 0.114, 0.03, 0.006, 0.006);
+            for (const x of [-0.074, 0.074]) K.kutu(x, 0.062, 0.05, 0.004, 0.007, 0.125);
+          })
+        ],
+        telsiz: [
+          'hand_r',
+          G(K => {
+            K.mal('#15181b', 0.5, 0.1).kutu(0.03, -0.085, 0.03, 0.04, 0.14, 0.062, 0.008);
+            K.mal('#0c0e10', 0.6).boru([0.034, -0.02, 0.05], [0.034, 0.12, 0.055], 0.007, 0.005, 8);
+            K.mal('#2f3a3e', 0.3).kutu(0.051, -0.06, 0.03, 0.002, 0.03, 0.04);
+            K.mal('#ff3a2a', 0.4, 0, 1.4).kutu(0.03, -0.012, 0.02, 0.008, 0.006, 0.008);
+          })
+        ],
+        rozet: [
+          'spine_03',
+          G(K => {
+            K.mal('#c9a227', 0.3, 0.9).kutu(0.085, 0.0, 0.135, 0.018, 0.018, 0.006, 0.003);
+          })
+        ],
         cekic: [
           'hand_r',
           G(K => {
@@ -754,7 +855,6 @@ export class Insanlar {
       k.d = d;
       const gor = d < uz && (d < 8 || !fr || fr(k.x, k.y + 1, k.z, 1.4));
       if (!gor || r >= MX) {
-        k.faz += k.hiz * dt * 2;
         continue;
       }
       const H = k.H;

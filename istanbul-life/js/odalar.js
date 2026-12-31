@@ -2144,6 +2144,203 @@ function spor(ic, ad) {
   };
   return O;
 }
+// ---- Sultanbeyli Belediyesi: giriş holü, başkanlık makamı, nikâh salonu
+const bayrakCiz = (g, c) => {
+  const h = c.height,
+    d = (x, r, q) => {
+      g.fillStyle = q;
+      g.beginPath();
+      g.arc(x, h / 2, r, 0, 7);
+      g.fill();
+    };
+  g.fillStyle = '#e30a17';
+  g.fillRect(0, 0, c.width, h);
+  d(h * 0.5, h * 0.25, '#fff');
+  d(h * 0.5625, h * 0.2, '#e30a17');
+  g.fillStyle = '#fff';
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = PI + (i * PI) / 5,
+      r = i % 2 ? h * 0.048 : h * 0.125;
+    g.lineTo(h * 0.7833 + Math.cos(a) * r, h / 2 + Math.sin(a) * r);
+  }
+  g.fill();
+};
+// direğe sarılı makam bayrağı
+const makamBayragi = (K, x, z, r) => {
+  K.mal('#c9a94a', 0.25, 0.9).boru([x, 0, z], [x, 2.5, z], 0.022, 0.022, 8);
+  K.kure(x, 2.54, z, 0.05, 0.05, 0.05, 8, 6);
+  K.kutu(x, 0.03, z, 0.4, 0.06, 0.4, 0.01);
+  K.mal(r, 0.75);
+  for (let i = 0; i < 5; i++)
+    K.boru([x + 0.05 + i * 0.03, 2.38 - i * 0.05, z + (i % 2 ? 0.04 : -0.04)], [x + 0.04 + i * 0.045, 0.9 + i * 0.05, z + (i % 2 ? 0.05 : -0.05)], 0.055, 0.075, 8);
+};
+function belediye(ic, ad) {
+  const O = new Oda(ic, 28, 24, 6),
+    { K } = O,
+    o = O.o;
+  O.kabuk({ zemin: D.mermer, zp: 0.1, dr: '#efece4', kapi: 3 });
+  ic.ugultu = 0.35;
+  O.yazi('SULTANBEYLİ BELEDİYESİ', 0, 5.2, -11.94, 12, 0.8, 0, '#8a3a22', '#fff', { isikli: 1 });
+  O.resim(-9, 4.2, -11.92, 2.7, 1.8, 0, bayrakCiz);
+  // terrakota kaplı kolonlar
+  for (const x of [-7.5, 7.5])
+    for (const z of [-3.5, 4.5]) {
+      K.mal('#b8542f', 0.75).kutu(x, 3, z, 0.8, 6, 0.8, 0.02);
+      K.mal('#e9e6de', 0.6).kutu(x, 0.2, z, 0.95, 0.4, 0.95, 0.02);
+      O.engel(x, z, 0.85, 0.85, 6);
+    }
+  // güvenlik: kapı dedektörü ve bagaj cihazı
+  K.mal('#d6dadc', 0.35, 0.3);
+  for (const s of [-0.55, 0.55]) {
+    K.kutu(s, 1.1, 7.4, 0.14, 2.2, 0.6, 0.02);
+    O.engel(s, 7.4, 0.16, 0.6, 2.2);
+  }
+  K.kutu(0, 2.25, 7.4, 1.24, 0.22, 0.6, 0.02);
+  K.mal('#39d16a', 0.4, 0, 1.4).kutu(0, 2.25, 7.72, 0.3, 0.06, 0.02);
+  K.mal('#c9ced0', 0.4, 0.4).kutu(2.4, 0.75, 7.2, 1.2, 1.1, 2.2, 0.04);
+  K.mal('#1c1f22', 0.7).kutu(2.4, 0.62, 7.2, 0.72, 0.1, 3.6);
+  O.engel(2.4, 7.2, 1.25, 3.6, 1.4);
+  K.mal('#aab0b3', 0.3, 0.8);
+  for (const [a, b] of [
+    [-13.6, -0.8],
+    [3.2, 13.6]
+  ]) {
+    K.boru([a, 0.95, 7.4], [b, 0.95, 7.4], 0.03, 0.03, 8);
+    for (let x = a; x <= b; x += 2.1) K.boru([x, 0, 7.4], [x, 0.95, 7.4], 0.025, 0.025, 8);
+    O.duvar(a, 7.4, b, 7.4, 1.1);
+  }
+  const KK = ['kulaklik', 'gozluk', 'rozet'];
+  O.kisi('koruma', -1.7, 6.5, 0, 'koruma', { ek: ['kulaklik', 'rozet'] }).soz = ['Metal eşyaları kutuya bırakın.', 'Buyurun, geçebilirsiniz.'];
+  O.kisi('polis', 3.9, 6.2, 0.2, 'telsiz', { ek: ['sapka', 'telsiz'] }).soz = ['Giriş kontrol normal.', 'Kimliğinizi görebilir miyim?'];
+  // danışma
+  O.tezgah(0, 0.4, 4.6, 0.9, 0, '#8a3a22', '#e9e4d8');
+  O.kasa(-1.1, 1.07, 0.4, PI);
+  O.yazi('DANIŞMA', 0, 0.62, 0.87, 2.6, 0.4, 0, null, '#fff');
+  const dn = O.kisi('kadin2', 0.3, -0.4, 0, 'kasa');
+  dn.soz = ['Hoş geldiniz, nasıl yardımcı olabilirim?', 'Sıra numaranızı alın lütfen.'];
+  O.nokta(0, 1.6, 1.7, 'Danışmaya sor', () =>
+    o.ui.balon(dn, sec(['Vergi ve belgeler arkadaki veznelerde.', 'Başkanlık makamı sağdaki kapıda.', 'Nikâh salonu solda, buyurun.']))
+  );
+  // vezneler
+  ['EMLAK VERGİSİ', 'BEYAZ MASA', 'İMAR', 'ZABITA', 'RUHSAT'].forEach((t, i) => {
+    const x = -8.8 + i * 4.4;
+    O.tezgah(x, -8.6, 3.4, 0.85, 0, '#d9d3c6');
+    O.kasa(x + 0.8, 1.07, -8.6, PI);
+    K.mal('#a9c4cc', 0.05, 0.4).kutu(x - 0.6, 1.5, -8.4, 1.6, 0.8, 0.02);
+    O.kisi(sec(['kadin2', 'erkek3', 'erkek2', 'kadin1', 'kadin3']), x, -9.4, 0, 'kasa').soz = ['Sıradaki lütfen', 'Evraklarınız tamam', 'Şuraya imza atın'];
+    O.yazi(t, x, 3.0, -8.5, 3.1, 0.42, 0, '#8a3a22', '#fff', { isikli: 1 });
+    O.yazi(String(101 + i * 17), x, 2.55, -8.5, 0.8, 0.4, 0, '#16191b', '#ff5a3c', { isikli: 1 });
+  });
+  O.nokta(-4.4, -7.4, 6.5, 'Belediye işlemleri', () =>
+    gir(
+      O,
+      ad,
+      o.ui.satirlar([
+        { ad: 'İkametgâh belgesi', alt: tl(45), dg: 'Al', f: () => o.eko.ode(45, 'İkametgâh belgesi') },
+        {
+          ad: 'Emlak vergisi',
+          alt: `${o.eko.D.evler.filter(e => !e.kira).length} ev için`,
+          dg: 'Öde',
+          kapali: !o.eko.D.evler.some(e => !e.kira),
+          f: () => o.eko.ode(1200 * o.eko.D.evler.filter(e => !e.kira).length, 'Emlak vergisi')
+        }
+      ])
+    )
+  );
+  sira(O, -5.5, -4.6, 7, PI);
+  sira(O, 5.5, -4.6, 7, PI);
+  // kapılar: makam ve nikâh salonu
+  const kp = (x, ry, t, f) => {
+    const s = Math.sign(x);
+    K.mal('#5a3620', 0.45).kutu(x - s * 0.1, 1.35, -1, 0.2, 2.7, 2.2);
+    K.mal('#c9a94a', 0.3, 0.9);
+    for (const q of [-0.12, 0.12]) K.kutu(x - s * 0.22, 1.1, -1 + q, 0.05, 0.4, 0.03, 0.01);
+    O.yazi(t, x - s * 0.14, 3.1, -1, 3.4, 0.5, ry, '#3a2314', '#f3e3b8', { isikli: 1 });
+    O.nokta(x - s * 1, -1, 1.7, `Gir: ${t}`, f);
+  };
+  kp(14, -PI / 2, 'BAŞKANLIK MAKAMI', () => ic.alt('makam', 'Başkanlık Makamı', {}));
+  kp(-14, PI / 2, 'NİKÂH SALONU', () => ic.alt('nikah', 'Nikâh Salonu', {}));
+  O.kisi('koruma', 12.8, 0.9, -PI / 2, 'koruma', { ek: KK }).soz = ['Randevunuz var mıydı?', 'Başkan bey içeride, buyurun.'];
+  O.kisi('koruma', 12.6, -3.0, -PI / 2, 'telsiz', { ek: ['kulaklik', 'rozet', 'telsiz'] });
+  for (const [x, z] of [
+    [-13, -10.6],
+    [13, -10.6],
+    [-13, 10.4],
+    [13, 10.4],
+    [-9, 1.4],
+    [9, 1.4]
+  ])
+    O.esya('plant_floor-02', x, z);
+  const g = O.kisi('erkek1', 5, 3, PI, 'yuru');
+  g.rota = [
+    [5, 3, 'mesaj', 4, PI],
+    [4.6, -7.2, 'konus', 6, PI],
+    [10, -6, 'dur', 2, 0],
+    [10, 3, 'telefon', 4, 0]
+  ];
+  const h = O.kisi('teyze', -5, 3, PI, 'yuru');
+  h.rota = [
+    [-5, 3, 'dur', 3, PI],
+    [-4.6, -7.2, 'konus', 7, PI],
+    [-10, 3, 'dur', 2, 0]
+  ];
+  return O;
+}
+function makam(ic, ad) {
+  const O = new Oda(ic, 12, 10, 3.6),
+    { K } = O;
+  O.kabuk({ zemin: D.ceviz, zp: 0.3, dr: '#e9e1d2', cam: false });
+  K.mal('#6a4327', 0.45, 0, D.ceviz).kutu(0, 1.5, -4.92, 9, 3, 0.12);
+  O.yazi('T.C.\nSULTANBEYLİ BELEDİYE BAŞKANLIĞI', 0, 2.65, -4.84, 4.4, 0.7, 0, null, '#f0d999');
+  makamBayragi(K, -2.6, -4.2, '#d10a16');
+  makamBayragi(K, 2.6, -4.2, '#f2efe6');
+  // makam masası
+  K.mal('#4a2c18', 0.3, 0, D.ceviz).kutu(0, 0.74, -2.6, 2.8, 0.08, 1.2, 0.02);
+  K.kutu(0, 0.38, -2.1, 2.6, 0.68, 0.06, 0.01);
+  for (const s of [-1.2, 1.2]) K.kutu(s, 0.36, -2.7, 0.3, 0.7, 0.9, 0.02);
+  K.mal('#1b1d20', 0.3, 0.2).kutu(-0.75, 1.02, -2.7, 0.62, 0.38, 0.03, 0.01);
+  K.mal('#e8dfc8', 0.7).kutu(0.3, 0.79, -2.5, 0.32, 0.02, 0.22);
+  K.mal('#c9a94a', 0.3, 0.9).kutu(0, 0.83, -2.12, 0.6, 0.1, 0.05, 0.01);
+  O.engel(0, -2.6, 2.9, 1.3, 1);
+  O.esya('chair_arm-modern', 0, -3.6, 0);
+  const b = O.kisi('erkek3', 0, -3.5, 0, 'otur', { y: 0.05 });
+  b.soz = ['Hoş geldiniz, buyurun oturun.', 'Sultanbeyli için çalışıyoruz.', 'Talebinizi not aldım.'];
+  O.nokta(0, -1.2, 1.7, 'Başkanla görüş', () => O.o.ui.balon(b, sec(b.soz)));
+  O.esya('sofa_three-seat', -4.9, 1, PI / 2);
+  O.esya('sofa_two-seat', 4.9, 1, -PI / 2);
+  O.esya('table_coffee-rect', -3.2, 1, PI / 2);
+  O.engel(-4.9, 1, 1, 2.2, 1);
+  O.engel(4.9, 1, 1, 1.7, 1);
+  O.esya('plant_floor-02', -5.2, -4);
+  O.esya('plant_floor-02', 5.2, -4);
+  O.esya('art_frame-landscape', -5.9, 1, PI / 2, 1, 1.8);
+  O.kisi('koruma', 2, 3.7, PI, 'koruma', { ek: ['kulaklik', 'rozet'] });
+  O.kisi('koruma', 4.4, -2.6, -PI / 2, 'koruma', { ek: ['kulaklik', 'gozluk', 'rozet'] });
+  return O;
+}
+function nikah(ic, ad) {
+  const O = new Oda(ic, 14, 18, 4.6),
+    { K } = O;
+  O.kabuk({ zemin: D.hali, zr: '#8c2a35', zp: 0.9, dr: '#f3ece4', cam: false });
+  K.mal('#d8c7a4', 0.5).kutu(0, 0.15, -7.4, 10, 0.3, 3);
+  O.kat = (x, z) => (Math.abs(x) < 5 && z < -5.9 ? 0.3 : 0);
+  O.yazi('SULTANBEYLİ BELEDİYESİ\nNİKÂH SALONU', 0, 3.6, -8.92, 6, 0.9, 0, null, '#a3752c');
+  K.mal('#f6f2ea', 0.5).kutu(0, 1.05, -7.2, 3.8, 0.08, 0.8, 0.02);
+  K.kutu(0, 0.66, -6.84, 3.7, 0.74, 0.04);
+  for (let i = 0; i < 26; i++) K.mal(sec(['#f7eef0', '#e7b7c2', '#ffffff']), 0.8).kure(-1.8 + i * 0.145, 1.12, -6.86, 0.08, 0.07, 0.08, 7, 5);
+  O.engel(0, -7.1, 3.9, 0.9, 1.3);
+  O.kisi('erkek3', -0.45, -7.9, 0, 'otur', { y: 0.35 });
+  O.kisi('kadin2', 0.45, -7.9, 0, 'otur', { y: 0.35 }).r1 = [1.7, 1.7, 1.75, 0];
+  O.kisi('erkek3', -1.9, -7.7, 0.5, 'konus', { y: 0.3 }).soz = ['Bir ömür mutluluklar!', 'Evet diyor musunuz?', 'Sizi karı koca ilan ediyorum.'];
+  makamBayragi(K, -4.4, -8.4, '#d10a16');
+  makamBayragi(K, 4.4, -8.4, '#f2efe6');
+  for (let r = 0; r < 6; r++) {
+    sira(O, -1.6, -3.4 + r * 1.5, 7, PI);
+    sira(O, 5.4, -3.4 + r * 1.5, 7, PI);
+  }
+  return O;
+}
 export const ODALAR = {
   market,
   yemek: (i, a, v) => yemek(i, a, v, 'yemek'),
@@ -2163,6 +2360,9 @@ export const ODALAR = {
   hastane: (i, a, v) => resmi(i, a, v, 'hastane'),
   karakol: (i, a, v) => resmi(i, a, v, 'karakol'),
   resmi,
+  belediye,
+  makam,
+  nikah,
   otel: (i, a, v) => resmi(i, a, v, 'otel'),
   ofis: (i, a, v) => resmi(i, a, v, 'ofis'),
   avm,

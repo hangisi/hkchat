@@ -1,4 +1,5 @@
 // Kurucu işçi: 512 m karoların geometrisini (arazi, yol, kaldırım, bina, çatı, ağaç, sokak eşyası) ana akışı bekletmeden üretir.
+import { atlasSaha, ozelBina } from './atlas_saha.js';
 import { Bolge, KARO, tohum, rasgele, TUR, mod } from './veri.js';
 import { ilb } from './ilb.js';
 import { Kurucu } from './geo.js';
@@ -96,6 +97,14 @@ async function pakAl(p) {
       o.al[b] = Math.abs(A) / 2;
     }
     o.bas[n] = q;
+    // Atlaspark, Plato ve belediye ayrıntılı örgüyle ayrıca kurulur (atlaspark.js, merkez.js); buradan yalnız uzak siluet çizilir
+    o.ozel = new Set();
+    if (/anadolu/.test(B.kok))
+      for (let b = 0; b < n; b++)
+        if (ozelBina(a.ad[b] ? a.m.ad[a.ad[b]] : '', o.cx[b], o.cz[b])) {
+          o.t[b] = 19;
+          o.ozel.add(b);
+        }
     for (let i = 0; i < a.db.length; i++) {
       const k = a.db[i];
       let l = o.dk.get(k);
@@ -1313,7 +1322,7 @@ function binaIzgara(P, bl, ox, oz) {
   return (x, z) => {
     const i = Math.floor((x - ox) / G),
       j = Math.floor((z - oz) / G);
-    return i >= 0 && j >= 0 && i < n && j < n && a[j * n + i] === 1;
+    return (i >= 0 && j >= 0 && i < n && j < n && a[j * n + i] === 1) || (P?.ozel.size > 0 && atlasSaha(x, z));
   };
 }
 function kapiYer(P, b) {
@@ -1758,7 +1767,7 @@ async function uzak(p) {
   const ox = B.x0 + (p % 10) * 2048,
     oz = B.z0 + Math.floor(p / 10) * 2048;
   for (let b = 0; b < P.n; b++) {
-    if (P.al[b] < 60 || P.t[b] === 19) continue;
+    if (P.al[b] < 60 || (P.t[b] === 19 && !P.ozel.has(b))) continue;
     const i = binaBilgi(P, b, p);
     let u = 0,
       en = -1;

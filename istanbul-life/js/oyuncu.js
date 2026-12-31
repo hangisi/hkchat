@@ -1,6 +1,7 @@
 // Oyuncu: yaya hareketi, kavga, araca binme/inme, kameralar (takip, kaput, iç, sinematik 85mm)
 import * as T from '../vendor/three/three.module.js';
 import { AracFizik } from './fizik.js';
+import { adimHiz } from './insan.js';
 const S = (x, a, b) => (x < a ? a : x > b ? b : x),
   D = 6.28318530718,
   aci = a => a - Math.round(a / D) * D;
@@ -374,7 +375,8 @@ export class Oyuncu {
     if (v > 0.25 && !(this.vs > 0)) {
       this.yon = aci(this.yon + aci(Math.atan2(this.vx, this.vz) - this.yon) * Math.min(1, dt * 11));
     }
-    this.faz += dt * (v > 3 ? 2.1 + v * 1.2 : v * 3.7);
+    this.faz += dt * adimHiz(v);
+    k.hiz = v;
     this.dov = Math.max(0, (this.dov || 0) - dt);
     if (this.vs > 0) {
       this.vs -= dt;
@@ -394,7 +396,7 @@ export class Oyuncu {
     } else {
       k.gec = 14;
       k.faz = this.faz;
-      k.poz = !this.yer ? 'zipla' : this.tel ? (v > 0.3 ? 'yuru' : 'mesaj') : v > 3 ? 'kos' : v > 0.22 ? 'yuru' : this.dov > 0 ? 'gard' : 'dur';
+      k.poz = !this.yer ? 'zipla' : this.tel ? (v > 0.3 ? 'yuru' : 'mesaj') : v > 2.9 ? 'kos' : v > 0.22 ? 'yuru' : this.dov > 0 ? 'gard' : 'dur';
       if (k.poz === 'dur') this.faz = 0;
     }
     k.ek = this.tel ? ['telefon'] : this.canta ? ['canta'] : null;

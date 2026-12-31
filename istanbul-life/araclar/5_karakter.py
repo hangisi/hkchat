@@ -100,18 +100,18 @@ def dur(V):
         y = T[b] - H[b]
         if b.startswith("upperarm"):
             y = H["lowerarm" + b[-2:]] - H[b]
-            R[b] = hizala(R[b] @ y, np.array([s * .17, -.98, -.02])) @ R[b]
+            R[b] = hizala(R[b] @ y, np.array([s * .13, -.985, -.02])) @ R[b]
         elif b.startswith("lowerarm"):
             y = H["hand" + b[-2:]] - H[b]
             R[b] = hizala(R[b] @ y, np.array([s * .03, -.985, .17])) @ R[b]
         elif b.startswith("hand"):
             y = H["middle_01" + b[-2:]] - H[b]
-            R[b] = don(np.array([0, 1., 0]), s * -.45) @ hizala(R[b] @ y, np.array([-s * .03, -.99, .14])) @ R[b]
+            R[b] = don(np.array([0, 1., 0]), s * .35) @ hizala(R[b] @ y, np.array([-s * .03, -.99, .14])) @ R[b]
         elif b[:3] in ("ind", "mid", "rin", "pin"):
             n = np.cross(H["pinky_01" + b[-2:]] - H["index_01" + b[-2:]], H["middle_01" + b[-2:]] - H["hand" + b[-2:]])
             ek = np.cross(R[b] @ (T[b] - H[b]), R["hand" + b[-2:]] @ n) * s
             ic = R["hand" + b[-2:]] @ (H["pinky_01" + b[-2:]] - H["index_01" + b[-2:]])
-            R[b] = don(ic, -s * (.30 if "_01" in b else .45) * -1 * s) @ R[b]
+            R[b] = don(ic, -s * (.42 if "_01" in b else .55) * -1 * s) @ R[b]
     for b in bon:
         if b not in R:
             yap(b)
@@ -157,7 +157,7 @@ A = 1024
 YER = dict(giy=(0, 0, 640, 1024), ten=(640, 0, 384, 520), sac=(640, 520, 384, 296), ayak=(640, 816, 256, 208), goz=(896, 816, 64, 64), kas=(896, 880, 128, 64), duz=(960, 816, 64, 64), kil=(896, 944, 128, 80))
 
 
-def karakter(ad, cins, kiyafet, sac=None, ayak="shoes04", ten=None, boy=1.76, boyama=None, ek=(), lod=(6500, 1100), goz="eyes_brown.png"):
+def karakter(ad, cins, kiyafet, sac=None, ayak="shoes04", ten=None, boy=1.76, boyama=None, ek=(), lod=(6500, 1100), goz="eyes_brown.png", buyuk=1):
     V = V0.copy()
     for h, w in CIN[cins]:
         V += hedef(h) * w
@@ -367,7 +367,7 @@ def karakter(ad, cins, kiyafet, sac=None, ayak="shoes04", ten=None, boy=1.76, bo
         r_ = np.random.default_rng(3)
         gr = np.asarray(Image.fromarray((r_.random((th, tw)) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.5))).astype(float) / 255
         kr = np.array([38, 29, 24] if "kir" not in ek else [176, 172, 166], float)
-        al = np.clip(mk * (.80 if "sakal" in ek else .95) * (.62 + .75 * gr), 0, .93)[..., None]
+        al = np.clip(mk * (.40 if "kirli" in ek else .80 if "sakal" in ek else .95) * (.62 + .75 * gr), 0, .93)[..., None]
         kutu = (ox, oy, ox + tw, oy + th)
         tn = np.asarray(im.crop(kutu).convert("RGB")).astype(float)
         im.paste(Image.fromarray((tn * (1 - al) + kr * al).clip(0, 255).astype(np.uint8)), kutu[:2])
@@ -385,7 +385,21 @@ def karakter(ad, cins, kiyafet, sac=None, ayak="shoes04", ten=None, boy=1.76, bo
     kl[..., :3] = np.array([34, 26, 22] if "kir" not in ek else [120, 116, 112]) + (k[..., None] // 9)
     kl[..., 3] = np.where(k > (40 if "sakal" not in ek else 66), 255, 0)
     im.paste(Image.fromarray(kl, "RGBA"), YER["kil"][:2])
+    if buyuk > 1:
+        im = keskin(im, buyuk, kiyafet, ten or ("young_caucasian_female" if kadin else "young_caucasian_male"), sac, ayak)
     return azalt(ad, P4, FF, UU, wt, BB, J, im, lod)
+
+
+def keskin(im, n, kiyafet, ten, sac, ayak):
+    """Atlası n kat büyütür; kaynak dokuların ince ayrıntısını (boyanmış renkleri bozmadan) geri ekler."""
+    o = np.asarray(im.resize((A * n, A * n), Image.BICUBIC)).astype(np.float32).copy()
+    for b, ad in (("giy", f"outfit_{kiyafet}.jpg"), ("ten", f"skin_{ten}.jpg"), ("sac", f"hair_{sac}.png"), ("ayak", f"outfit_{ayak}.jpg")):
+        x, y, w, h = YER[b]
+        hi = tek(ad, (w * n, h * n)).convert("RGB")
+        lo = np.asarray(hi.resize((w, h), Image.LANCZOS).resize((w * n, h * n), Image.BICUBIC)).astype(np.float32)
+        d = np.asarray(hi).astype(np.float32) - lo
+        o[y * n:(y + h) * n, x * n:(x + w) * n, :3] += d.mean(-1, keepdims=True) * 1.15
+    return Image.fromarray(o.clip(0, 255).astype(np.uint8), "RGBA")
 
 
 def SACRENK(im, ek):
@@ -492,7 +506,8 @@ def duzle(f, corap=None, ortu=None, etek=None, ayak=None, kol=None):
 L = []
 yap = lambda *a, **k: L.append((a, k)) if SEC is None or a[0] in SEC else None
 m4 = "male_casualsuit04"
-yap("oyuncu", "e", "male_casualsuit04", "short02", "shoes02", boyama=duzle(ikili(m4, "#3a4148", None)), lod=(12000, 1300))
+yap("oyuncu", "e", "male_casualsuit01", "short01", "shoes02", boyama=duzle(ikili("male_casualsuit01", None, None)), ek=("sakal", "kirli"), lod=(17000, 1600), boy=1.80, buyuk=2)
+yap("koruma", "es", "male_elegantsuit01", "short01", "shoes04", boy=1.86, boyama=duzle(ikili("male_elegantsuit01", None, None), ayak="#121212"), lod=(9000, 1300))
 yap("erkek1", "e", "male_casualsuit04", "short01", "shoes04", boyama=duzle(ikili(m4, "#c9c5bb", "#2b2d33")), ek=("sakal",))
 yap("erkek2", "ek", "male_casualsuit03", "short04", "shoes01", boyama=duzle(ikili("male_casualsuit03", None, None)), ek=("biyik",))
 yap("erkek3", "e", "male_elegantsuit01", "short02", "shoes04", boyama=duzle(ikili("male_elegantsuit01", None, None), ayak="#1a1512"))

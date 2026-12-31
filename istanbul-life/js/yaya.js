@@ -1,5 +1,5 @@
 // Yayalar: kaldırım, köşe dönüşü, yaya geçidi, dükkâna girip çıkma, durakta bekleme, sohbet, kaçma/kavga
-import { TIPLER, KADIN } from './insan.js';
+import { TIPLER, KADIN, adimHiz } from './insan.js';
 import { tohum } from './veri.js';
 const S = (x, a, b) => (x < a ? a : x > b ? b : x),
   SIVIL = ['erkek1', 'erkek2', 'erkek3', 'dede', 'kadin1', 'kadin2', 'kadin3', 'teyze', 'erkek1', 'erkek2', 'kadin1', 'kadin3'];
@@ -325,7 +325,7 @@ export class Yayalar {
     k.z += (az / l) * v * dt;
     this.don(k, Math.atan2(ax, az), dt);
     k.hiz = v;
-    k.faz += dt * (v > 2.6 ? 2.1 + v * 1.25 : (v * 3.9) / k.olcek);
+    k.faz += (dt * adimHiz(v)) / k.olcek;
     k.poz = v > 2.6 ? 'kos' : v > 0.1 ? 'yuru' : 'dur';
     const h = this.d.zemin(k.x, k.z, k.y + 0.9);
     k.y += (h - k.y) * Math.min(1, dt * 12);

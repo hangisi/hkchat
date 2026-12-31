@@ -51,6 +51,45 @@ const BOLUM = {
       }
     ]
   ],
+  merkez: [
+    ...[
+      ['Atlaspark AVM', 'avm', [-890.9, -203.2]],
+      ['Plato AVM', 'avm', [-399.2, -162.2]],
+      ['Sultanbeyli Belediyesi', 'belediye', [-537.9, -373.3]]
+    ].map(([ad, tur, kapi]) => [
+      `${ad}: varış, duvar, kapıdan giriş`,
+      async ({ ad, kapi }) => {
+        if (oyun.icte) {
+          oyun.icCik();
+          await dek(() => !oyun.icte && !oyun._km, 6000);
+        }
+        const y = (await import('./js/yerler.js')).YERLER.find(y => y.ad === ad),
+          P = oyun.oy;
+        await oyun.isinla('anadolu', y);
+        await dek(() => oyun.mekan.etkilesim(...kapi), 9000);
+        // cepheye 60 m boyunca yürü: duvar durdurmalı
+        const O = {};
+        let x = P.x,
+          z = P.z,
+          vur = 0;
+        for (let i = 0; i < 400; i++) {
+          const q = oyun.dis.it(x + Math.sin(y.yon) * 0.15, z + Math.cos(y.yon) * 0.15, 0.32, P.y + 0.1, P.y + 1.7, O);
+          x = q.x;
+          z = q.z;
+          vur ||= O.vur || 0;
+        }
+        const yol = Math.hypot(x - P.x, z - P.z);
+        P.koy(...kapi, y.yon);
+        const e = oyun.mekan.etkilesim(P.x, P.z);
+        if (!e) return [false, 'kapı yok'];
+        e.f();
+        await dek(() => oyun.icte && !oyun._km && oyun.ic.oda, 12000);
+        const k = oyun.mekan.kisi.filter(k => k.tip === 'koruma').length;
+        return [yol < 40 && !!oyun.icte && !!oyun.ic.oda && (!/Beled/.test(ad) || k >= 5), `${yol.toFixed(1)} m sonra duvar, içeride, ${k} koruma`];
+      },
+      { ad, kapi, tur }
+    ])
+  ],
   yasam: [
     [
       'market: sepete at, öde',
@@ -274,9 +313,12 @@ const sun = http.createServer((q, r) => {
   const u = decodeURIComponent(q.url.split('?')[0]),
     f = path.join(kok, u === '/' ? 'index.html' : u);
   if (f.startsWith(kok) && fs.existsSync(f) && fs.statSync(f).isFile()) {
-    r.writeHead(200, { 'content-type': mt[path.extname(f)] || 'application/octet-stream',
+    r.writeHead(200, {
+      'content-type': mt[path.extname(f)] || 'application/octet-stream',
       // yayın ortamındaki gibi katı içerik güvenliği
-      'content-security-policy': "default-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; font-src 'self' data:" });
+      'content-security-policy':
+        "default-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; font-src 'self' data:"
+    });
     fs.createReadStream(f).pipe(r);
   } else {
     r.writeHead(404);
@@ -297,10 +339,10 @@ sun.listen(0, async () => {
     await p.goto(`http://localhost:${sun.address().port}/?oyna&k=dusuk`);
     await p.waitForFunction(() => window.oyun?.hazirMi, null, { timeout: 90000 });
     await p.evaluate(on);
-    for (const [ad, f] of BOLUM[s]) {
+    for (const [ad, f, v] of BOLUM[s]) {
       let r;
       try {
-        r = await p.evaluate(`(${f})()`);
+        r = await p.evaluate(`(${f})(${JSON.stringify(v || null)})`);
       } catch (e) {
         r = [false, e.message.slice(0, 300)];
       }

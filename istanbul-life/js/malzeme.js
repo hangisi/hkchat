@@ -1,10 +1,53 @@
 // Şehir malzemeleri: doku dizisi + arazi, yol, cephe ve uzak silüet gölgelendiricileri
 import * as T from '../vendor/three/three.module.js';
-export const U = { uT: { value: 0 }, uGece: { value: 0 }, uIslak: { value: 0 }, uYagmur: { value: 0 }, uKar: { value: 0 }, uDukkan: { value: 1 }, uSaat: { value: 12 }, uDoku: { value: null }, uTur: { value: null }, uBol: { value: new T.Vector4() }, uKaroVar: { value: null }, uKaroN: { value: new T.Vector2() }, uRuz: { value: .3 }, uKalite: { value: 1 }, uKir: { value: .35 }, uGun: { value: new T.Vector3(0, 1, 0) } };
+export const U = {
+  uT: { value: 0 },
+  uGece: { value: 0 },
+  uIslak: { value: 0 },
+  uYagmur: { value: 0 },
+  uKar: { value: 0 },
+  uDukkan: { value: 1 },
+  uSaat: { value: 12 },
+  uDoku: { value: null },
+  uTur: { value: null },
+  uBol: { value: new T.Vector4() },
+  uKaroVar: { value: null },
+  uKaroN: { value: new T.Vector2() },
+  uRuz: { value: 0.3 },
+  uKalite: { value: 1 },
+  uKir: { value: 0.35 },
+  uGun: { value: new T.Vector3(0, 1, 0) }
+};
 export async function dokuYukle(kok = 'assets/doku/') {
-  const al = async a => { const b = await createImageBitmap(await (await fetch(kok + a)).blob()); const c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); return x.getImageData(0, 0, c.width, c.height); };
-  const [r, y] = await Promise.all([al('renk.webp'), al('yuk.webp')]), n = r.height / 512, d = r.data; for (let i = 0; i < d.length; i += 4) d[i + 3] = y.data[i];
-  const t = new T.DataArrayTexture(new Uint8Array(d.buffer), 512, 512, n); t.colorSpace = T.NoColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; U.uDoku.value = t; return t;
+  const al = async a => {
+    const b = await createImageBitmap(await (await fetch(kok + a)).blob());
+    const c = document.createElement('canvas');
+    c.width = b.width;
+    c.height = b.height;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(b, 0, 0);
+    return x.getImageData(0, 0, c.width, c.height);
+  };
+  const [r, y] = await Promise.all([al('renk.webp'), al('yuk.webp')]),
+    n = r.height / 512,
+    d = r.data;
+  for (let i = 0; i < d.length; i += 4) d[i + 3] = y.data[i];
+  // sıkıştırma komşu katmanın rengini sınıra taşır: kenar satırları içeriden kopyala
+  for (let k = 0; k < n; k++)
+    for (let h = 0; h < 7; h++) {
+      d.copyWithin((k * 512 + h) * 2048, (k * 512 + 7) * 2048, (k * 512 + 8) * 2048);
+      d.copyWithin((k * 512 + 511 - h) * 2048, (k * 512 + 504) * 2048, (k * 512 + 505) * 2048);
+    }
+  const t = new T.DataArrayTexture(new Uint8Array(d.buffer), 512, 512, n);
+  t.colorSpace = T.NoColorSpace;
+  t.wrapS = t.wrapT = T.RepeatWrapping;
+  t.minFilter = T.LinearMipmapLinearFilter;
+  t.magFilter = T.LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 8;
+  t.needsUpdate = true;
+  U.uDoku.value = t;
+  return t;
 }
 const ORT = `
 uniform sampler2DArray uDoku; uniform float uT,uGece,uIslak,uYagmur,uKar,uDukkan,uSaat,uRuz,uKalite; uniform vec4 uBol;
@@ -22,21 +65,31 @@ float karN=smoothstep(.45,.8,normalize(vDn).y)*uKar; float karG=smoothstep(.0,.3
 `;
 let no_ = 0;
 function yama(m, vs, fs, ek = '') {
-  const an = 'il' + (++no_); m.customProgramCacheKey = () => an;
+  const an = 'il' + ++no_;
+  m.customProgramCacheKey = () => an;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vDp,vDn; ${vs[0]}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvDp=(modelMatrix*vec4(position,1.)).xyz; vDn=normal; ${vs[1]}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vDp,vDn; ${vs[0]}\n${ORT}\n${ek}`)
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vDp,vDn; ${vs[0]}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvDp=(modelMatrix*vec4(position,1.)).xyz; vDn=normal; ${vs[1]}`);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vDp,vDn; ${vs[0]}\n${ORT}\n${ek}`)
       .replace('#include <color_fragment>', `float puruz=.9,metal=0.,yks=0.,yguc=0.; vec3 isima=vec3(0.); float mesafe=length(vViewPosition);\n${fs}\n${SON}`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(puruz,.04,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=metal;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(puruz,.04,1.);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=metal;')
       .replace('#include <normal_fragment_maps>', '#ifndef YUKSUZ\nif(yguc>0.) normal=kabart(normal,-vViewPosition,yks,yguc*smoothstep(90.,10.,mesafe));\n#endif')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=isima;');
-  }; return m;
+  };
+  return m;
 }
 // ıslak zemin: su birikintisi + koyulaşma
 const ISLAK = `float su=uIslak*smoothstep(.52,.66,fbm(vDp.xz*.23)+uIslak*.12); diffuseColor.rgb*=1.-.45*uIslak; puruz=mix(puruz,.32,uIslak*.8); puruz=mix(puruz,.03,su); yguc*=1.-su; if(uYagmur>.01&&mesafe<28.){vec2 g=vDp.xz*3.;vec2 c=floor(g);vec2 o=h22(c);float t=fract(uT*1.3+o.x*7.);float d=length(fract(g)-.5-(o-.5)*.4);yks+=su*sin((d-t*.5)*50.)*smoothstep(.12,.0,abs(d-t*.5))*(1.-t);yguc=max(yguc,su*uYagmur*.006);}`;
 
-export const araziMalzeme = (uzak) => yama(new T.MeshStandardMaterial({ roughness: 1 }), ['', ''], `
+export const araziMalzeme = uzak =>
+  yama(
+    new T.MeshStandardMaterial({ roughness: 1 }),
+    ['', ''],
+    `
 ${uzak ? 'vec2 kr=(vDp.xz-uBol.xy)/512.; if(texture2D(uKaroVar,(floor(kr)+.5)/uKaroN).r>.5) discard;' : ''}
 vec2 w=vDp.xz; vec2 o=(vec2(gur(w*.21),gur(w*.21+31.))-.5)*7.; vec2 tc=(w+o-uBol.xy)/uBol.zw; float tr=floor(texture2D(uTur,tc).r*255.+.5);
 float n1=fbm(w*.045),n2=fbm(w*.31+9.); vec4 a; vec3 c; float eg=1.-vDn.y;
@@ -48,10 +101,23 @@ else if(tr==8.||tr==7.){a=dk(tr==8.?0.:4.,w*.25);c=a.rgb*(tr==7.?.62:.8)*(.75+.5
 else {a=dk(4.,w*.2);vec4 b=dk(8.,w*.27),g=dk(6.,w*.33),p=dk(1.,w*.5);float bl=gur(floor(w*.045+n2*.8)+3.);c=a.rgb*vec3(.66,.64,.6);yks=a.a;if(bl>.62){c=p.rgb*.9;yks=p.a;}c=mix(c,b.rgb*vec3(.86,.9,.95),smoothstep(.54,.78,n1*.7+n2*.5)*.85);c=mix(c,g.rgb,smoothstep(.62,.8,fbm(w*.09+50.)+n2*.12));yks=mix(yks,b.a,.5);}
 c=mix(c,dk(9.,w*.15).rgb,smoothstep(.32,.5,eg)); if(vDp.y<1.6&&tr!=8.&&tr!=9.&&tr!=0.&&tr!=7.) c=mix(c,vec3(.34,.29,.21),smoothstep(1.6,.3,vDp.y)*.7);
 diffuseColor.rgb=c*(.82+.36*n1); yguc=.035; puruz=.95; ${uzak ? 'if(tr==0.||tr==7.) diffuseColor.rgb=mix(vec3(.20,.185,.165),vec3(.30,.27,.235),n2)*(.8+.4*hh(floor(w/13.))); yguc=0.;' : ISLAK}
-`, uzak ? 'uniform sampler2D uTur,uKaroVar; uniform vec2 uKaroN;' : 'uniform sampler2D uTur;');
+`,
+    uzak ? 'uniform sampler2D uTur,uKaroVar; uniform vec2 uKaroN;' : 'uniform sampler2D uTur;'
+  );
 
-export const yolMalzeme = (dekal) => {
-  const m = yama(new T.MeshStandardMaterial({ roughness: 1, side: dekal ? T.FrontSide : T.DoubleSide, polygonOffset: true, polygonOffsetFactor: dekal ? -3 : -1, polygonOffsetUnits: dekal ? -8 : -2, transparent: !!dekal, depthWrite: !dekal }), ['attribute vec4 a4; varying vec2 vY; flat varying vec4 vA;'.replace('attribute vec4 a4;', ''), ''], `
+export const yolMalzeme = dekal => {
+  const m = yama(
+    new T.MeshStandardMaterial({
+      roughness: 1,
+      side: dekal ? T.FrontSide : T.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: dekal ? -3 : -1,
+      polygonOffsetUnits: dekal ? -8 : -2,
+      transparent: !!dekal,
+      depthWrite: !dekal
+    }),
+    ['attribute vec4 a4; varying vec2 vY; flat varying vec4 vA;'.replace('attribute vec4 a4;', ''), ''],
+    `
 float tr=vA.z,u=vY.x,v=vY.y; vec2 w=vDp.xz; float asn=gur(w*1.7)*.5+gur(w*6.3)*.5; vec3 bez=vec3(.62,.62,.6);
 if(tr>2.5&&tr<3.5||tr>10.5&&tr<11.5){ float a=tr<4.?1.-smoothstep(.27,.27+fwidth(u)+.01,abs(fract(u)-.5)):1.; a*=smoothstep(.2,.42,asn+.1); if(a<.05) discard; diffuseColor=vec4(bez,a*.92); puruz=.6; }
 else if(tr<.5||tr>8.5&&tr<9.5){
@@ -71,13 +137,24 @@ else if(tr<5.5||tr>11.5){ vec4 a=dk(4.,vec2(v,u)*.25); float ak=fbm(vec2(v*1.3,u
 else if(tr<7.5){ vec4 a=dk(4.,w*.5); float b=fract(v/.32); diffuseColor.rgb=a.rgb*(.5+.5*smoothstep(.0,.22,b)); puruz=.9; }
 else if(tr<8.5){ vec4 a=dk(8.,w*.3); diffuseColor.rgb=a.rgb*(.8+.3*gur(w)); yks=a.a; yguc=.05; ${ISLAK} }
 else { vec4 a=dk(0.,w*.2); diffuseColor.rgb=a.rgb*.9; ${ISLAK} }
-`);
-  const f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.vertexShader = s.vertexShader.replace('varying vec2 vY;', 'attribute vec4 a4; varying vec2 vY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvY=uv; vA=a4;'); }; return m;
+`
+  );
+  const f = m.onBeforeCompile;
+  m.onBeforeCompile = s => {
+    f(s);
+    s.vertexShader = s.vertexShader
+      .replace('varying vec2 vY;', 'attribute vec4 a4; varying vec2 vY;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvY=uv; vA=a4;');
+  };
+  return m;
 };
 
 // a4=[L,H,kat,tohum]  b5: tip,kenar,kot,balkon maskesi + modül sayısı
 export const cepheMalzeme = () => {
-  const m = yama(new T.MeshStandardMaterial({ roughness: 1, side: T.FrontSide }), ['varying vec2 vY; flat varying vec4 vA,vC; flat varying float vM; varying vec3 vTg;', ''], `
+  const m = yama(
+    new T.MeshStandardMaterial({ roughness: 1, side: T.FrontSide }),
+    ['varying vec2 vY; flat varying vec4 vA,vC; flat varying float vM; varying vec3 vTg;', ''],
+    `
 float L=vA.x,H=vA.y,kat=vA.z,sd=vA.w,tp=vC.x,kn=vC.y,kot=vC.z,msk=vC.w,nm=vM; vec2 q=vY; vec3 V=normalize(vTg); puruz=.88;
 if(kn>9.5){ vec4 a=dk(5.,q*vec2(.42,.42)); diffuseColor.rgb=a.rgb*mix(vec3(.72,.66,.62),vec3(1.12,1.,.95),fract(sd*5.3))*(.7+.45*fbm(vDp.xz*.7)); yks=a.a; yguc=.09; puruz=.8; }
 else if(kn>8.5){ vec4 a=dk(tp==2.?10.:2.,vDp.xz*.17); if(tp!=2.) a.rgb=mix(a.rgb,dk(0.,vDp.xz*.3).rgb*2.2,.45)*.62; vec3 k=tp==2.?vec3(.62,.64,.66):mix(vec3(.55,.53,.5),vec3(.62,.36,.27),step(.8,fract(sd*3.7))); diffuseColor.rgb=a.rgb*k*1.4*(.65+.5*fbm(vDp.xz*.33)); yks=a.a; yguc=.03; puruz=tp==2.?.5:.92; float su=uIslak*smoothstep(.55,.7,fbm(vDp.xz*.2)); puruz=mix(puruz,.05,su); }
@@ -129,11 +206,37 @@ else {
  if(tp==2.&&(kn==1.||kn==2.)&&q.y>ko&&q.y<ko+min(4.2,fh*.8)&&abs(mod(q.x,mw*2.)-mw)<1.9){ c=mix(vec3(.25,.33,.42),vec3(.5),s2)*(.6+.4*step(.12,fract(q.y*4.))); puruz=.5; metal=.4; }
  diffuseColor.rgb=c;
 }
-`);
-  const f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.vertexShader = s.vertexShader.replace('varying vec2 vY;', 'attribute vec4 a4,b4; attribute float b5; varying vec2 vY;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvY=uv; vA=a4; vC=b4; vM=max(1.,b5); { vec3 vv=cameraPosition-(modelMatrix*vec4(position,1.)).xyz; vec3 t=vec3(-normal.z,0.,normal.x); vTg=vec3(dot(vv,t),vv.y,dot(vv,normal)); }`); }; return m;
+`
+  );
+  const f = m.onBeforeCompile;
+  m.onBeforeCompile = s => {
+    f(s);
+    s.vertexShader = s.vertexShader
+      .replace('varying vec2 vY;', 'attribute vec4 a4,b4; attribute float b5; varying vec2 vY;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>\nvY=uv; vA=a4; vC=b4; vM=max(1.,b5); { vec3 vv=cameraPosition-(modelMatrix*vec4(position,1.)).xyz; vec3 t=vec3(-normal.z,0.,normal.x); vTg=vec3(dot(vv,t),vv.y,dot(vv,normal)); }`
+      );
+  };
+  return m;
 };
-export const uzakMalzeme = () => yama(new T.MeshStandardMaterial({ roughness: .9, flatShading: true }), ['varying vec2 vK;', ''], `
+export const uzakMalzeme = () =>
+  yama(
+    new T.MeshStandardMaterial({ roughness: 0.9, flatShading: true }),
+    ['varying vec2 vK;', ''],
+    `
 vec2 kr=(vDp.xz-uBol.xy)/512.; if(texture2D(uKaroVar,(floor(kr)+.5)/uKaroN).r>.5) discard; float sd=vK.x; vec3 fn=normalize(cross(dFdx(vDp),dFdy(vDp))); vec3 pal=mix(vec3(.62,.57,.48),vec3(.7,.68,.64),fract(sd*7.7)); pal=mix(pal,vec3(.6,.47,.38),step(.7,fract(sd*3.3)));
 if(fn.y>.7){ pal=mix(vec3(.42,.2,.13),vec3(.4,.39,.37),step(.55,fract(sd*7.13))); } else { vec2 q=vec2(dot(vDp.xz,vec2(-fn.z,fn.x)),vDp.y); vec2 f=fract(q/vec2(3.1,3.)); float ps=step(.28,f.x)*step(f.x,.74)*step(.3,f.y)*step(f.y,.78); float g=smoothstep(2.4,.5,fwidth(q.y)); pal*=1.-.45*mix(.22,ps,g); vec2 id=floor(q/vec2(3.1,3.)); isima=vec3(1.,.72,.42)*uGece*step(hh(id+sd*91.),.3)*mix(.22,ps,g)*.55; }
-diffuseColor.rgb=pal;`, 'uniform sampler2D uKaroVar; uniform vec2 uKaroN;');
-export const uzakVs = m => { const f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.vertexShader = s.vertexShader.replace('varying vec2 vK;', 'attribute vec2 aK; varying vec2 vK;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=aK;'); }; return m; };
+diffuseColor.rgb=pal;`,
+    'uniform sampler2D uKaroVar; uniform vec2 uKaroN;'
+  );
+export const uzakVs = m => {
+  const f = m.onBeforeCompile;
+  m.onBeforeCompile = s => {
+    f(s);
+    s.vertexShader = s.vertexShader
+      .replace('varying vec2 vK;', 'attribute vec2 aK; varying vec2 vK;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=aK;');
+  };
+  return m;
+};

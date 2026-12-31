@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>ISTANBUL LIFE</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="description" content="Gerçek harita verisiyle kurulmuş, tarayıcıda oynanan Türkçe açık dünya İstanbul yaşam ve sürüş simülasyonu.">
+<meta name="claude:search" content="ISTANBUL LIFE: Sultanbeyli ve İstanbul'da geçen Türkçe 3D açık dünya sürüş ve yaşam oyunu">
+<meta name="theme-color" content="#0b1a1e">
+<link rel="stylesheet" href="css/oyun.css">
+</head>
+<body>
+<canvas id="tuval" tabindex="0" aria-label="Oyun görüntüsü"></canvas>
+<div id="arayuz"></div>
+<div id="yukle" role="status" aria-live="polite">
+  <div class="yk-ic"><h1>ISTANBUL<b>LIFE</b></h1><p id="yk-yazi">Şehir verisi yükleniyor</p><div class="yk-cizgi"><i id="yk-dolu"></i></div></div>
+</div>
+<noscript>Bu oyun JavaScript ve WebGL 2 gerektirir.</noscript>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+<script type="module" src="js/ana.js"></script>
+</body>
+</html>

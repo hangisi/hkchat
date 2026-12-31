@@ -49,6 +49,10 @@ node test/tarayici.cjs               # oyun kuralları, gerçek tarayıcıda (pl
 
 Bölüm seçilebilir: `node test/tarayici.cjs harita|yasam|arac|hava`.
 
+## Paketleme
+
+Bazı barındırıcılar `.ilb` ve `.glb` dosyalarını ziyaretçiye vermez. `python3 araclar/paket.py <boş klasör>` bu dosyaları `.json` içine alır ve doğrudan yüklenebilecek bir kopya çıkarır. Paket `KOK=<klasör> node test/tarayici.cjs` ile sınanır.
+
 ## Veriyi yeniden üretme
 
 `araclar/hepsi.sh <bölge> <ham klasör>`; Python 3, `numpy`, `scipy`, `Pillow`, `pyarrow`, `requests` ister.

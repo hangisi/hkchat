@@ -1,4 +1,5 @@
 // İç mekânlar: gerçekten girilen, dolaşılan, insanların bulunduğu odalar. Her biri açılınca kurulur, çıkınca silinir.
+import { ikili } from './oku.js';
 import * as T from '../vendor/three/three.module.js';
 import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../vendor/three/addons/libs/meshopt_decoder.module.js';
@@ -102,20 +103,21 @@ const GL = {};
 let yuk;
 const glb = ad =>
   (GL[ad] ||= new Promise((r, j) => {
-    yuk ||= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    yuk.load(
-      new URL(`../assets/esya/${ad}.glb`, import.meta.url).href,
-      g => {
+    yuk ||= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(p => {
+      p.textureLoader = new T.TextureLoader(p.options.manager); // katı içerik güvenliğinde blob: fetch yasak, <img> serbest
+      return { name: 'IL_doku' };
+    });
+    ikili(new URL(`../assets/esya/${ad}.glb`, import.meta.url).href)
+      .then(b => yuk.parseAsync(b, ''))
+      .then(g => {
         g.scene.traverse(o => {
           if (o.isMesh) {
             o.castShadow = o.receiveShadow = true;
           }
         });
         r(g.scene);
-      },
-      undefined,
-      j
-    );
+      })
+      .catch(j);
   }));
 export class Oda {
   // oda kurucu

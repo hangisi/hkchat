@@ -3,7 +3,7 @@ const { chromium } = require('playwright'),
   http = require('http'),
   fs = require('fs'),
   path = require('path');
-const kok = path.join(__dirname, '..'),
+const kok = process.env.KOK || path.join(__dirname, '..'),
   mt = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp', '.json': 'application/json', '.css': 'text/css' };
 const BOLUM = {
   harita: [
@@ -274,7 +274,9 @@ const sun = http.createServer((q, r) => {
   const u = decodeURIComponent(q.url.split('?')[0]),
     f = path.join(kok, u === '/' ? 'index.html' : u);
   if (f.startsWith(kok) && fs.existsSync(f) && fs.statSync(f).isFile()) {
-    r.writeHead(200, { 'content-type': mt[path.extname(f)] || 'application/octet-stream' });
+    r.writeHead(200, { 'content-type': mt[path.extname(f)] || 'application/octet-stream',
+      // yayın ortamındaki gibi katı içerik güvenliği
+      'content-security-policy': "default-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; font-src 'self' data:" });
     fs.createReadStream(f).pipe(r);
   } else {
     r.writeHead(404);

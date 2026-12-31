@@ -1,9 +1,8 @@
 // ILB ikili dosya okuyucusu: gzip + JSON başlık + hizalı diziler
+import { ikili } from './oku.js';
 const TIP = { u1: Uint8Array, i1: Int8Array, u2: Uint16Array, i2: Int16Array, u4: Uint32Array, i4: Int32Array, f4: Float32Array };
 export async function ilb(yol) {
-  const r = await fetch(yol);
-  if (!r.ok) throw new Error(yol + ' yüklenemedi (' + r.status + ')');
-  let b = await r.arrayBuffer();
+  let b = await ikili(yol);
   const bas = new Uint8Array(b, 0, 2);
   if (bas[0] === 0x1f && bas[1] === 0x8b) {
     // bazı sunucular gzip'i kendisi açar
